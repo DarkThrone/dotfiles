@@ -100,7 +100,6 @@ Then run `zimfw install`. The helpers need `fzf`, `git` and `fd`.
 | `dot-config/karabiner` | `~/.config/karabiner` | Caps Lock layer |
 | `dot-config/ghostty` | `~/.config/ghostty` | Catppuccin Frappe, blurred background, left Option as Alt |
 | `dot-config/wezterm` | `~/.config/wezterm` | Tokyo Night, `Ctrl-Shift-E` renames the tab |
-| `dot-config/alacritty` | `~/.config/alacritty` | JetBrainsMono at 14 points |
 | `dot-zim/modules` | `~/.zimrc` | `gco`, `gadd` and `get_tests` |
 
 ## A quick tour
