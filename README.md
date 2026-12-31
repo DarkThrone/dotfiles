@@ -9,12 +9,12 @@ These are my config files, for anyone that wants to use them. They might not wor
 
 ## The site
 
-Every push to `main` publishes <https://darkthrone.github.io/dotfiles/>:
+It lives at <https://darkthrone.github.io/dotfiles/>:
 
 | Page | Source | What it has |
 |---|---|---|
 | [Overview](https://darkthrone.github.io/dotfiles/) | [`docs/index.html`](docs/index.html) | Setup snippets, a map of the repos, a pane movement demo, the Caps Lock layer and the git spells |
-| [Neovim keymaps](https://darkthrone.github.io/dotfiles/nvim-keymaps.html) | Generated in CI | Every keymap in the config, searchable by key, action, mode and file |
+| [Neovim keymaps](https://darkthrone.github.io/dotfiles/nvim-keymaps.html) | Generated from the config | Every keymap in the config, searchable by key, action, mode and file |
 
 ## How it fits together
 
@@ -23,7 +23,7 @@ flowchart LR
   ROOT["dotfiles<br/>this repo"]
   CONFIG["dot-config<br/>submodule"]
   ZIM["dot-zim<br/>submodule"]
-  CI["pages.yml<br/>runs on push to main"]
+  CI["publish-site.sh"]
   HOME["~/.config<br/>one symlink per app"]
   ZSH["zsh<br/>in this repo"]
   HOMEZSH["~/.zshrc, ~/.zimrc<br/>and ~/.config/zsh"]
@@ -52,9 +52,44 @@ zmodule DarkThrone/dot-zim --root modules/yarngud
 
 Then run `zimfw install`. The helpers need `fzf`, `git` and `fd`.
 
-### Everything
+### Let an agent do it
 
-Clone with submodules, preview, then install. The submodules use SSH, so you need a key on your GitHub account:
+Paste this into Claude Code, Codex or any agent that can run commands on your Mac:
+
+```text
+Set up this Mac with the dotfiles at https://github.com/DarkThrone/dotfiles.
+
+1. Check that this is macOS and that git works. If Homebrew is missing, stop
+   and give me the install command from https://brew.sh to run in my own
+   terminal, because it asks for my password. Continue when I say it's done.
+2. Clone the repo with its submodules into ~/dotfiles:
+   git clone --recurse-submodules https://github.com/DarkThrone/dotfiles.git ~/dotfiles
+   If ~/dotfiles already exists, don't overwrite it. If it's this repo, use it
+   as it is. If it's something else, ask me where to clone.
+3. Read README.md and install.sh, then run ./install.sh --dry-run.
+4. Tell me in a few lines what will be installed, which of my files will be
+   renamed to .pre-dotfiles, and what will be added to my coding agents.
+   In the same message, ask for the name and email I want on my git commits,
+   unless ~/.gitconfig.local already has them. Wait for my OK.
+5. Save the name and email:
+   git config --file ~/.gitconfig.local user.name "..."
+   git config --file ~/.gitconfig.local user.email "..."
+6. Run ./install.sh. It can take a long time, so run it in the background, send
+   its output to a log file and check on it. If something needs my password,
+   give me the command to run myself. It's safe to run again after a failure.
+7. If it ends with warnings, fix what you can and run it again. Don't delete
+   any .pre-dotfiles file, and don't edit files inside ~/dotfiles to get past
+   an error. Tell me instead.
+8. Compare ~/.zshrc.pre-dotfiles with the new setup, if it exists. List the
+   lines I may still need and offer to move them to ~/.zshrc.local. Don't print
+   tokens or passwords you find there.
+9. Finish with what worked, what didn't, and the steps left for me from the end
+   of the installer's output. Don't run ./macos.sh, but tell me what it does.
+```
+
+### Everything, by hand
+
+Clone with submodules, preview, then install:
 
 ```shell
 git clone --recurse-submodules https://github.com/DarkThrone/dotfiles.git ~/dotfiles
@@ -293,7 +328,9 @@ cd .. && git add dot-config && git commit -m "Update dot-config"
 
 **Preview the keymap page.** Run `:GenerateKeymapDoc` in Neovim. It writes `docs/keymaps.html` inside the Neovim config and opens it.
 
-**Publishing.** [`pages.yml`](.github/workflows/pages.yml) builds the keymap page from the pinned `dot-config` and publishes it with `docs/index.html`.
+**Publish the site.** Run `scripts/publish-site.sh` after a change to `docs/` or the Neovim keymaps. It builds both pages and pushes them to the `gh-pages` branch, which GitHub Pages serves.
+
+**Push from a submodule.** They are cloned over HTTPS. To push over SSH, run `git -C dot-config remote set-url --push origin git@github.com:DarkThrone/config.git`.
 
 ## Troubleshooting
 
