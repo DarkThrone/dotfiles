@@ -11,7 +11,7 @@
 set -euo pipefail
 
 AGENTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-PRIVATE="$(dirname "$AGENTS")/dot-config/agents"
+SKILLS="$(dirname "$AGENTS")/dot-config/agents"
 STATE="$HOME/.local/state/dotfiles" # the MCP servers this script added
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 AGY_MCP="$HOME/.gemini/config/mcp_config.json"
@@ -64,7 +64,7 @@ sync_skills() {
     kept=""
     new=""
     [ "$DRY_RUN" = 1 ] || mkdir -p "$dir"
-    for path in "$PRIVATE"/skills/*/ "$PRIVATE"/*/skills/*/; do
+    for path in "$SKILLS"/skills/*/ "$SKILLS"/*/skills/*/; do
       path="${path%/}"
       [ -f "$path/SKILL.md" ] || continue
       name="${path##*/}"
@@ -104,7 +104,7 @@ sync_skills() {
 
 is_ours() {
   case "$(readlink "$1")" in
-    "$PRIVATE"/*) return 0 ;;
+    "$SKILLS"/*) return 0 ;;
     *) return 1 ;;
   esac
 }

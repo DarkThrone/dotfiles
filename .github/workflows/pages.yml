@@ -33,13 +33,10 @@ jobs:
         id: pin
         run: echo "sha=$(git rev-parse HEAD:dot-config)" >> "$GITHUB_OUTPUT"
 
-      # DarkThrone/config is private. CONFIG_DEPLOY_KEY is a read-only deploy
-      # key on that repo and gives access to nothing else.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: DarkThrone/config
           ref: ${{ steps.pin.outputs.sha }}
-          ssh-key: ${{ secrets.CONFIG_DEPLOY_KEY }}
           path: dot-config
           persist-credentials: false
 
@@ -50,7 +47,6 @@ jobs:
           tar xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
 
-      # Only the two HTML pages are published, never the config itself.
       - name: Build the site
         run: |
           mkdir _site
