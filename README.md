@@ -28,8 +28,8 @@ flowchart LR
   ZIMRC["~/.zimrc<br/>two zmodule lines"]
   SITE["GitHub Pages<br/>overview + keymaps"]
 
-  ROOT --> CONFIG --> HOME
-  ROOT --> ZIM --> ZIMRC
+  ROOT --> CONFIG -->|"stow"| HOME
+  ROOT --> ZIM -->|"stow, then zimfw"| ZIMRC
   ROOT --> CI --> SITE
   CONFIG -.->|"keymaps read from the Lua source"| CI
 ```
@@ -49,46 +49,49 @@ Then run `zimfw install`. The helpers need `fzf`, `git` and `fd`.
 
 ### Everything
 
-1. Install the tools:
+Clone with submodules, preview, then install. The submodules use SSH, so you need a key on your GitHub account:
 
-   ```shell
-   brew install neovim tmux fzf fd ripgrep diff-so-fancy tree-sitter-cli
-   brew install --cask font-jetbrains-mono-nerd-font
-   ```
+```shell
+git clone --recurse-submodules https://github.com/DarkThrone/dotfiles.git ~/dotfiles
+cd ~/dotfiles
+./install.sh --dry-run
+./install.sh
+```
 
-2. Clone with submodules. They use SSH, so you need a key on your GitHub account:
+[`install.sh`](install.sh) is macOS only and safe to run again. It:
 
-   ```shell
-   git clone --recurse-submodules https://github.com/DarkThrone/dotfiles.git ~/dotfiles
-   cd ~/dotfiles
-   ```
+1. Installs Homebrew if it's missing, then whatever is missing from the [`Brewfile`](Brewfile). It doesn't upgrade anything, and it leaves alone any agent or app you installed another way.
+2. Renames configs that are in the way, so `~/.config/nvim` becomes `~/.config/nvim.pre-dotfiles`. Nothing is deleted.
+3. Links every folder in `dot-config` into `~/.config`, and the zsh helpers into `~/.zim-local`, with [GNU Stow](https://www.gnu.org/software/stow/).
+4. Restores the pinned Neovim plugins and downloads TPM, the tmux plugin manager.
 
-3. Link the configs you want. Anything that already exists is skipped, not replaced:
+| Option | What it does |
+|---|---|
+| `--dry-run` | Show every step and change nothing |
+| `--links-only` | Skip Homebrew packages |
+| `--no-apps` | Skip Ghostty, WezTerm and Karabiner-Elements |
 
-   ```shell
-   mkdir -p ~/.config
-   for name in nvim tmux git ghostty wezterm karabiner; do
-     target="$HOME/.config/$name"
-     if [ -e "$target" ] || [ -L "$target" ]; then
-       echo "skipped $name: $target already exists"
-     else
-       ln -s "$PWD/dot-config/$name" "$target"
-     fi
-   done
-   ```
+It never edits your shell files. Do these yourself:
 
-4. Put your own name and email in the `[user]` block of `dot-config/git/config`.
+- Add the zsh helpers to `~/.zimrc`, then run `zimfw install`:
 
-5. Restore the Neovim plugins and install the tmux ones:
+  ```zsh
+  zmodule ${HOME}/.zim-local/gitgud
+  zmodule ${HOME}/.zim-local/yarngud
+  ```
 
-   ```shell
-   nvim --headless "+Lazy! restore" +qa
-   git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
-   ```
+- Turn on zoxide in `~/.zshrc`: `eval "$(zoxide init zsh)"`
+- Start tmux, then press `Ctrl-A` and `Shift-I` to install its plugins.
+- Put your own name and email in the `[user]` block of `dot-config/git/config`.
 
-   Start tmux, then press `Ctrl-A` and `Shift-I`.
+### Undo
 
-6. Add the zsh helpers as above. To edit them in place, point `zmodule` at `~/dotfiles/dot-zim/modules/gitgud` instead.
+From the repo, remove the links, then rename any `.pre-dotfiles` folder back:
+
+```shell
+stow -D -t ~/.config dot-config
+stow -D -d dot-zim -t ~/.zim-local modules
+```
 
 ## What's inside
 
@@ -100,8 +103,21 @@ Then run `zimfw install`. The helpers need `fzf`, `git` and `fd`.
 | `dot-config/karabiner` | `~/.config/karabiner` | Caps Lock layer |
 | `dot-config/ghostty` | `~/.config/ghostty` | Catppuccin Frappe, blurred background, left Option as Alt |
 | `dot-config/wezterm` | `~/.config/wezterm` | Tokyo Night, `Ctrl-Shift-E` renames the tab |
-| `dot-config/alacritty` | `~/.config/alacritty` | JetBrainsMono at 14 points |
-| `dot-zim/modules` | `~/.zimrc` | `gco`, `gadd` and `get_tests` |
+| `dot-zim/modules` | `~/.zim-local` | `gco`, `gadd` and `get_tests` |
+
+### Tools in the Brewfile
+
+| For | Tools |
+|---|---|
+| The configs | `stow`, `neovim`, `tree-sitter-cli`, `tmux`, `fzf`, `fd`, `ripgrep`, `diff-so-fancy`, JetBrainsMono Nerd Font |
+| Git and files | `gh`, `lazygit`, `yazi` |
+| Every day | `bat`, `eza`, `zoxide`, `btop`, `tealdeer` |
+| Development | `jq`, `yq`, `xh`, `ast-grep`, `hyperfine`, `lazydocker`, `glow` |
+| Disk space | `dust`, `duf` |
+| Coding agents | `claude-code`, `codex`, `grok-build`, `antigravity-cli` |
+| Apps | Ghostty, WezTerm, Karabiner-Elements |
+
+`antigravity-cli` is there instead of `gemini-cli`, which Google retired and Homebrew disabled in December 2026.
 
 ## A quick tour
 
@@ -169,6 +185,10 @@ The leader key is `Space`. These are the ones to learn first. The rest are in th
 cd dot-config && git switch main     # edit, commit, push
 cd .. && git add dot-config && git commit -m "Update dot-config"
 ```
+
+**Add a tool.** Add it to the `Brewfile` and run `./install.sh` again.
+
+**Add a config.** Create a folder in `dot-config` with the name it has in `~/.config`, then run `./install.sh --links-only`.
 
 **Update Neovim plugins.** Run `:Lazy sync` and commit `lazy-lock.json`. On other machines run `nvim --headless "+Lazy! restore" +qa`.
 

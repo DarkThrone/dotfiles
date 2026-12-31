@@ -167,6 +167,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 22px; }
 .cards .card { padding: 28px 24px; border-radius: 24px; }
+@media (min-width: 640px) { .cards .card:first-child { grid-column: span 2; } }
 .card h3 { font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: 0.96; text-transform: uppercase; }
 .card .path { font: 12.5px var(--font-mono); color: var(--accent-light); margin: 12px 0 14px; overflow-wrap: anywhere; }
 .card p { font-size: 15.5px; line-height: 1.55; color: var(--ink-soft); }
@@ -216,6 +217,13 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 .cta h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(40px, 7vw, 72px); line-height: 0.92; text-transform: uppercase; max-width: 620px; }
 .footer-meta a:hover { color: var(--purple-light); }
 
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 44px 48px; }
+.tools h3 { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; padding-bottom: 14px; border-bottom: 2px solid var(--accent); }
+.tools dl { margin: 0; }
+.tools dl > div { display: grid; grid-template-columns: 130px 1fr; gap: 14px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.tools dt { font: 14px var(--font-mono); color: var(--accent-light); }
+.tools dd { margin: 0; color: var(--ink-soft); }
+
 @media (max-width: 900px) {
   .hero-grid, .split, .split.wide-left { grid-template-columns: minmax(0, 1fr); }
   .strip-title { display: none; }
@@ -251,7 +259,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
     <div class="term" role="group" aria-label="Terminal walkthrough">
       <div class="term-bar">
         <div class="pills" role="group" aria-label="Walkthrough">
-          <button type="button" class="on" aria-pressed="true" data-term="link">link</button>
+          <button type="button" class="on" aria-pressed="true" data-term="install">install</button>
           <button type="button" aria-pressed="false" data-term="shell">fzf helpers</button>
           <button type="button" aria-pressed="false" data-term="git">git spells</button>
         </div>
@@ -266,7 +274,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
   <div class="container">
     <span class="strip-title">On this page</span>
     <div class="strip-links">
-      <a href="#setup">Setup</a><a href="#layout">Layout</a><a href="#configs">Configs</a><a href="#panes">Panes</a><a href="#caps">Caps layer</a><a href="#git">Git spells</a><a href="#help">Help</a>
+      <a href="#setup">Setup</a><a href="#layout">Layout</a><a href="#configs">Configs</a><a href="#tools">Tools</a><a href="#panes">Panes</a><a href="#caps">Caps layer</a><a href="#git">Git spells</a><a href="#help">Help</a>
     </div>
   </div>
 </nav>
@@ -277,7 +285,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
     <div class="sec-head">
       <div>
         <h2>Set it up</h2>
-        <p>There is no installer. Each folder in <code>dot-config</code> belongs at the same name under <code>~/.config</code>, so a symlink is all it takes.</p>
+        <p>One script installs the tools with Homebrew and links the configs with GNU Stow. If you only want the zsh helpers, you can skip all that.</p>
       </div>
       <div class="pills" role="group" aria-label="Setup path">
         <button type="button" class="on" aria-pressed="true" data-setup="zsh">zsh helpers only</button>
@@ -310,13 +318,24 @@ zmodule DarkThrone/dot-zim --root modules/yarngud</pre></div>
         <p class="note warn"><code>dot-config</code> is a private repo, so this path only works if you have access to it.</p>
         <div class="code"><button type="button" class="copy">Copy</button><pre>git clone --recurse-submodules https://github.com/DarkThrone/dotfiles.git ~/dotfiles
 cd ~/dotfiles</pre></div>
-        <h3>2. Choose what to link</h3>
-        <div class="checks" id="link-checks"></div>
-        <div class="code"><button type="button" class="copy">Copy</button><pre id="link-cmd"></pre></div>
+        <h3>2. Run the installer</h3>
+        <div class="checks" id="install-flags">
+          <label><input type="checkbox" value="--dry-run" checked>preview only</label>
+          <label><input type="checkbox" value="--no-apps">skip desktop apps</label>
+          <label><input type="checkbox" value="--links-only">skip Homebrew</label>
+        </div>
+        <div class="code"><button type="button" class="copy">Copy</button><pre id="install-cmd"></pre></div>
+        <p class="note" id="install-note" aria-live="polite"></p>
       </div>
       <div class="panel">
-        <h3>3. Finish the ones that need it</h3>
-        <dl class="defs" id="link-after"></dl>
+        <h3>What it does</h3>
+        <dl class="defs">
+          <div><dt>brew bundle</dt><dd>Installs what's missing from the <code>Brewfile</code>. It doesn't upgrade anything, and it leaves tools you installed another way alone.</dd></div>
+          <div><dt>back up</dt><dd>Renames a config that's in the way, so <code>nvim</code> becomes <code>nvim.pre-dotfiles</code>. Nothing is deleted.</dd></div>
+          <div><dt>stow</dt><dd>Links each folder into <code>~/.config</code>, and the zsh helpers into <code>~/.zim-local</code>.</dd></div>
+          <div><dt>plugins</dt><dd>Restores Neovim's pinned plugins and downloads the tmux plugin manager.</dd></div>
+        </dl>
+        <p class="note">It never edits <code>~/.zshrc</code> or <code>~/.zimrc</code>. It prints the lines to add instead, and it's safe to run again.</p>
       </div>
     </div>
   </div>
@@ -361,7 +380,17 @@ cd ~/dotfiles</pre></div>
   </div>
 </section>
 
-<section class="band alt" id="panes">
+<section class="band alt" id="tools">
+  <div class="container">
+    <div class="sec-head"><div>
+      <h2>The toolbox</h2>
+      <p>What the <code>Brewfile</code> installs, besides the apps above.</p>
+    </div></div>
+    <div class="tools" id="tool-groups"></div>
+  </div>
+</section>
+
+<section class="band" id="panes">
   <div class="container">
     <div class="sec-head"><div>
       <h2>One chord, every pane</h2>
@@ -394,7 +423,7 @@ cd ~/dotfiles</pre></div>
   </div>
 </section>
 
-<section class="band" id="caps">
+<section class="band alt" id="caps">
   <div class="container">
     <div class="sec-head"><div>
       <h2>The Caps Lock layer</h2>
@@ -423,10 +452,12 @@ cd ~/dotfiles</pre></div>
     <div class="faqs">
       <details open><summary>Neovim plugins changed after a pull</summary><p>Versions are pinned in <code>nvim/lazy-lock.json</code>. Restore them with <code>nvim --headless "+Lazy! restore" +qa</code>. Use <code>:Lazy sync</code> only when you mean to upgrade.</p></details>
       <details><summary>Ctrl-Shift-H does the same as Ctrl-H</summary><p>Your terminal has to report the two separately. <code>tmux.conf</code> turns on <code>extended-keys</code>, so reload it with Ctrl-A then R. WezTerm also grabs Ctrl-Shift-K and L by default, and <code>wezterm.lua</code> frees them.</p></details>
-      <details><summary>The tmux plugins are missing</summary><p>Clone TPM into <code>~/.config/tmux/plugins/tpm</code>, start tmux, then press Ctrl-A and Shift-I.</p></details>
+      <details><summary>The tmux plugins are missing</summary><p>The installer only downloads TPM, the plugin manager. Start tmux, then press Ctrl-A and Shift-I to install the rest.</p></details>
+      <details><summary>I want my old config back</summary><p>Remove the links with <code>stow -D -t ~/.config dot-config</code> from the repo, then rename the <code>.pre-dotfiles</code> folder back.</p></details>
+      <details><summary>zoxide does nothing</summary><p>It needs a line in <code>~/.zshrc</code>: <code>eval "$(zoxide init zsh)"</code>. Then <code>z</code> jumps to folders you have visited.</p></details>
       <details><summary>Commits show the wrong author</summary><p><code>git/config</code> sets DarkThrone's name and email. Change the <code>[user]</code> block before you link it.</p></details>
       <details><summary>Treesitter parsers don't build</summary><p>The config uses the <code>main</code> branch of nvim-treesitter, which needs Neovim 0.12 or newer and the <code>tree-sitter</code> CLI: <code>brew install tree-sitter-cli</code>.</p></details>
-      <details><summary>Icons show up as boxes</summary><p>Ghostty, WezTerm and Alacritty all expect JetBrainsMono Nerd Font: <code>brew install --cask font-jetbrains-mono-nerd-font</code>.</p></details>
+      <details><summary>Icons show up as boxes</summary><p>Ghostty and WezTerm both expect JetBrainsMono Nerd Font. The <code>Brewfile</code> has it, or run <code>brew install --cask font-jetbrains-mono-nerd-font</code>.</p></details>
     </div>
   </div>
 </section>
@@ -478,12 +509,16 @@ cd ~/dotfiles</pre></div>
 
   // Terminal walkthrough
   const scripts = {
-    link: [
-      ['cmd', 'cd ~/dotfiles && git submodule update --init'],
-      ['cmd', 'ln -s "$PWD/dot-config/nvim" ~/.config/nvim'],
-      ['cmd', 'ln -s "$PWD/dot-config/tmux" ~/.config/tmux'],
-      ['cmd', 'nvim --headless "+Lazy! restore" +qa'],
-      ['hit', 'plugins now match lazy-lock.json'],
+    install: [
+      ['cmd', './install.sh'],
+      ['out', '==> Homebrew packages'],
+      ['out', '==> Links'],
+      ['out', 'kept your old nvim as ~/.config/nvim.pre-dotfiles'],
+      ['hit', '~/.config/nvim'],
+      ['out', '~/.config/tmux'],
+      ['out', '==> Plugins'],
+      ['out', 'restoring Neovim plugins to the versions in lazy-lock.json'],
+      ['out', 'Done.'],
     ],
     shell: [
       ['cmd', 'gco'],
@@ -507,7 +542,7 @@ cd ~/dotfiles</pre></div>
   };
   const term = $('#term-output');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let termKey = 'link';
+  let termKey = 'install';
   let timer;
   function play() {
     clearTimeout(timer);
@@ -555,40 +590,16 @@ cd ~/dotfiles</pre></div>
     $('#setup-full').hidden = b.dataset.setup !== 'full';
   }));
 
-  const after = {
-    nvim: ['Restore the pinned plugins:', 'nvim --headless "+Lazy! restore" +qa'],
-    tmux: ['Clone TPM, then press Ctrl-A and Shift-I inside tmux:', 'git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm'],
-    git: ['Put your own name and email in the [user] block. Diffs need:', 'brew install diff-so-fancy'],
-    karabiner: ['Open Karabiner-Elements once and grant the permissions it asks for.'],
-    ghostty: ['Install JetBrainsMono Nerd Font first:', 'brew install --cask font-jetbrains-mono-nerd-font'],
-    wezterm: ['Install JetBrainsMono Nerd Font first:', 'brew install --cask font-jetbrains-mono-nerd-font'],
-    alacritty: ['Install JetBrainsMono Nerd Font first:', 'brew install --cask font-jetbrains-mono-nerd-font'],
-  };
-  const preset = ['nvim', 'tmux'];
-  Object.keys(after).forEach(name => {
-    const box = el('input', { type: 'checkbox', value: name, checked: preset.includes(name) });
-    box.addEventListener('change', renderLinks);
-    $('#link-checks').append(el('label', {}, box, name));
-  });
-  function renderLinks() {
-    const names = $$('#link-checks input:checked').map(b => b.value);
-    $('#link-cmd').textContent = names.length ? `mkdir -p ~/.config
-for name in ${names.join(' ')}; do
-  target="$HOME/.config/$name"
-  if [ -e "$target" ] || [ -L "$target" ]; then
-    echo "skipped $name: $target already exists"
-  else
-    ln -s "$PWD/dot-config/$name" "$target"
-  fi
-done` : '# pick at least one config above';
-    $('#link-after').replaceChildren(...names.map(name => {
-      const [text, cmd] = after[name];
-      const dd = el('dd', {}, text);
-      if (cmd) dd.append(' ', el('code', { textContent: cmd }));
-      return el('div', {}, el('dt', { textContent: name }), dd);
-    }));
+  const flags = $$('#install-flags input');
+  function renderInstall() {
+    const on = flags.filter(b => b.checked).map(b => b.value);
+    $('#install-cmd').textContent = ['./install.sh', ...on].join(' ');
+    $('#install-note').textContent = on.includes('--dry-run')
+      ? 'Shows every step and changes nothing. Untick it when you like what you see.'
+      : 'This one makes changes.';
   }
-  renderLinks();
+  flags.forEach(b => b.addEventListener('change', renderInstall));
+  renderInstall();
 
   document.addEventListener('click', e => {
     const btn = e.target.closest('.copy');
@@ -601,11 +612,11 @@ done` : '# pick at least one config above';
 
   // Layout map
   const nodes = {
-    root: ['dotfiles', 'The public repo you clone. It holds the README, this site and a pinned commit for each submodule.', 'Updating a config means committing in the submodule first, then moving the pin here.'],
-    config: ['dot-config', 'One folder per app: Neovim, tmux, git, Ghostty, WezTerm, Alacritty and Karabiner.', 'The repo is private. The keymap page is generated from it, so you can still read every Neovim binding.'],
+    root: ['dotfiles', 'The public repo you clone. It holds the installer, the Brewfile, this site and a pinned commit for each submodule.', 'Updating a config means committing in the submodule first, then moving the pin here.'],
+    config: ['dot-config', 'One folder per app: Neovim, tmux, git, Ghostty, WezTerm and Karabiner.', 'The repo is private. The keymap page is generated from it, so you can still read every Neovim binding.'],
     zim: ['dot-zim', 'Two small Zimfw modules, gitgud and yarngud, which wrap git and test files in fzf.', 'It is public and works without the rest of the setup.'],
     ci: ['pages.yml', 'Checks out the pinned dot-config, then runs Neovim headless to read the keymaps out of the Lua source with Tree-sitter.', 'No plugins load, so the build is quick and has nothing to install but Neovim.'],
-    home: ['~/.config', 'Each app reads its own folder here. The folders are symlinks, so editing a live config edits the repo.', 'Nothing is overwritten: the setup snippet skips names that already exist.'],
+    home: ['~/.config', 'Each app reads its own folder here. The folders are symlinks, so editing a live config edits the repo.', 'Nothing is overwritten: the installer renames an existing config before it links the new one.'],
     zimfw: ['~/.zimrc', 'Zimfw installs modules listed here. Point it at the public repo, or at the submodule on disk if you want to edit it.', 'Run zimfw install after changing it.'],
     site: ['This site', 'This page plus the generated cheatsheet, published to GitHub Pages.', 'Both follow the look of the 0xE8 website.'],
   };
@@ -634,7 +645,6 @@ done` : '# pick at least one config above';
     ['Git', 'git → ~/.config/git', 'purple', 'diff-so-fancy diffs, readable graph logs, a repo-wide grep and a spellbook of aliases.', ['lg', 'gra', 'smite']],
     ['Ghostty', 'ghostty → ~/.config/ghostty', 'teal', 'Catppuccin Frappe on a blurred, see-through window. Left Option sends Alt, right Option still types accents.', ['JetBrainsMono']],
     ['WezTerm', 'wezterm → ~/.config/wezterm', 'gold', 'Tokyo Night with a purple active tab. Ctrl-Shift-E renames the tab.', ['JetBrainsMono']],
-    ['Alacritty', 'alacritty → ~/.config/alacritty', 'pink', 'A small config with JetBrainsMono at 14 points.', ['JetBrainsMono']],
   ];
   $('#config-cards').append(...configs.map(([name, path, color, text, tags]) => {
     const card = el('article', { className: 'card' },
@@ -649,6 +659,21 @@ done` : '# pick at least one config above';
       card.style.setProperty('--my', `${e.clientY - box.top}px`);
     });
     return card;
+  }));
+
+  // Tools
+  const tools = [
+    ['Git and files', 'purple', [['gh', 'GitHub from the terminal'], ['lazygit', 'a full-screen git'], ['yazi', 'file manager'], ['diff-so-fancy', 'readable diffs']]],
+    ['Find things', 'teal', [['fzf', 'fuzzy picker'], ['ripgrep', 'search inside files'], ['fd', 'find files by name'], ['ast-grep', 'search code by structure'], ['zoxide', 'jump to folders you use']]],
+    ['Look at things', 'gold', [['bat', 'cat with highlighting'], ['eza', 'a better ls'], ['glow', 'Markdown'], ['btop', 'what the Mac is doing'], ['dust', "what's using the disk"], ['duf', 'free space'], ['tealdeer', 'short examples, as tldr']]],
+    ['Data and testing', 'pink', [['jq', 'JSON'], ['yq', 'YAML'], ['xh', 'HTTP requests'], ['hyperfine', 'benchmarks'], ['lazydocker', 'Docker']]],
+    ['Coding agents', 'purple', [['claude', 'Claude Code'], ['codex', 'OpenAI Codex'], ['grok', 'Grok Build'], ['agy', 'Antigravity, which replaced Gemini CLI']]],
+  ];
+  $('#tool-groups').append(...tools.map(([title, color, items]) => {
+    const group = el('div', {}, el('h3', { textContent: title }), el('dl', {}, ...items.map(([name, what]) =>
+      el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: what })))));
+    group.style.cssText = accent(color);
+    return group;
   }));
 
   // Pane movement
