@@ -17,10 +17,10 @@ die() {
 # Moves a submodule to the commit pinned here, but never away from work that
 # isn't in that commit.
 update_submodule() {
-  local name="$1" dir="$REPO/$1" pinned
-  pinned="$(git -C "$REPO" rev-parse "HEAD:$name")"
+  local repo="$1" name="$2" dir="$1/$2" pinned
+  pinned="$(git -C "$repo" rev-parse "HEAD:$name")"
   if [ -z "$(ls -A "$dir" 2>/dev/null)" ]; then
-    git -C "$REPO" submodule update --init "$name"
+    git -C "$repo" submodule update --init "$name"
     return 0
   fi
   if [ "$(git -C "$dir" rev-parse HEAD)" = "$pinned" ]; then
@@ -52,7 +52,13 @@ fi
 shift
 
 step "Submodules"
-update_submodule dot-config
-update_submodule dot-zim
+update_submodule "$REPO" dot-config
+update_submodule "$REPO" dot-zim
+# The skills that live in other repos are submodules of dot-config.
+if [ -f "$REPO/dot-config/.gitmodules" ]; then
+  while read -r _ name; do
+    update_submodule "$REPO/dot-config" "$name"
+  done < <(git config --file "$REPO/dot-config/.gitmodules" --get-regexp '\.path$')
+fi
 
 exec "$REPO/install.sh" --upgrade "$@"
