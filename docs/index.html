@@ -165,9 +165,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 #node-detail h3 { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; margin-bottom: 14px; }
 #node-detail p + p { margin-top: 12px; }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 22px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px; }
 .cards .card { padding: 28px 24px; border-radius: 24px; }
-@media (min-width: 640px) { .cards .card:first-child { grid-column: span 2; } }
 .card h3 { font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: 0.96; text-transform: uppercase; }
 .card .path { font: 12.5px var(--font-mono); color: var(--accent-light); margin: 12px 0 14px; overflow-wrap: anywhere; }
 .card p { font-size: 15.5px; line-height: 1.55; color: var(--ink-soft); }
@@ -452,14 +451,14 @@ cd ~/dotfiles</pre></div>
     <div class="sec-head"><div><h2>When something is off</h2></div></div>
     <div class="faqs">
       <details open><summary>Neovim plugins changed after a pull</summary><p>Versions are pinned in <code>nvim/lazy-lock.json</code>. Restore them with <code>nvim --headless "+Lazy! restore" +qa</code>. Use <code>:Lazy sync</code> only when you mean to upgrade.</p></details>
-      <details><summary>Ctrl-Shift-H does the same as Ctrl-H</summary><p>Your terminal has to report the two separately. <code>tmux.conf</code> turns on <code>extended-keys</code>, so reload it with Ctrl-A then R. WezTerm also grabs Ctrl-Shift-K and L by default, and <code>wezterm.lua</code> frees them.</p></details>
+      <details><summary>Ctrl-Shift-H does the same as Ctrl-H</summary><p>Your terminal has to report the two separately. <code>tmux.conf</code> turns on <code>extended-keys</code>, so reload it with Ctrl-A then R.</p></details>
       <details><summary>The tmux plugins are missing</summary><p>The installer only downloads TPM, the plugin manager. Start tmux, then press Ctrl-A and Shift-I to install the rest.</p></details>
       <details><summary>I want my old config back</summary><p>Remove the links with <code>stow -D -t ~/.config dot-config</code> from the repo, then rename the <code>.pre-dotfiles</code> folder back. The README has the commands for zsh.</p></details>
       <details><summary>Node is the wrong version</summary><p>fnm reads <code>.nvmrc</code> or <code>.node-version</code> when you <code>cd</code> into a project. If that version is missing, run <code>fnm install --use</code> there.</p></details>
       <details><summary>My old aliases are gone</summary><p>The installer kept your file as <code>~/.zshrc.pre-dotfiles</code>. Move what you need to <code>~/.zshrc.local</code>, which loads last and isn't in git.</p></details>
       <details><summary>Commits show the wrong author</summary><p><code>git/config</code> sets DarkThrone's name and email. Change the <code>[user]</code> block before you link it.</p></details>
       <details><summary>Treesitter parsers don't build</summary><p>The config uses the <code>main</code> branch of nvim-treesitter, which needs Neovim 0.12 or newer and the <code>tree-sitter</code> CLI: <code>brew install tree-sitter-cli</code>.</p></details>
-      <details><summary>Icons show up as boxes</summary><p>Ghostty and WezTerm both expect JetBrainsMono Nerd Font. The <code>Brewfile</code> has it, or run <code>brew install --cask font-jetbrains-mono-nerd-font</code>.</p></details>
+      <details><summary>Icons show up as boxes</summary><p>Ghostty expects JetBrainsMono Nerd Font. The <code>Brewfile</code> has it, or run <code>brew install --cask font-jetbrains-mono-nerd-font</code>.</p></details>
     </div>
   </div>
 </section>
@@ -616,7 +615,7 @@ cd ~/dotfiles</pre></div>
   // Layout map
   const nodes = {
     root: ['dotfiles', 'The public repo you clone. It holds the installer, the Brewfile, the zsh config, this site and a pinned commit for each submodule.', 'Updating a config means committing in the submodule first, then moving the pin here.'],
-    config: ['dot-config', 'One folder per app: Neovim, tmux, git, Ghostty, WezTerm and Karabiner.', 'The repo is private. The keymap page is generated from it, so you can still read every Neovim binding.'],
+    config: ['dot-config', 'One folder per app: Neovim, tmux, git, Ghostty and Karabiner.', 'The repo is private. The keymap page is generated from it, so you can still read every Neovim binding.'],
     zim: ['dot-zim', 'Two small Zimfw modules, gitgud and yarngud, which wrap git and test files in fzf.', 'It is public and works without the rest of the setup.'],
     ci: ['pages.yml', 'Checks out the pinned dot-config, then runs Neovim headless to read the keymaps out of the Lua source with Tree-sitter.', 'No plugins load, so the build is quick and has nothing to install but Neovim.'],
     home: ['~/.config', 'Each app reads its own folder here. The folders are symlinks, so editing a live config edits the repo.', 'Nothing is overwritten: the installer renames an existing config before it links the new one.'],
@@ -647,7 +646,6 @@ cd ~/dotfiles</pre></div>
     ['Karabiner', 'karabiner → ~/.config/karabiner', 'pink', 'Caps Lock is Escape on tap, and an arrow, word and selection layer on hold.', ['hjkl', 'home/end', 'word jumps']],
     ['Git', 'git → ~/.config/git', 'purple', 'diff-so-fancy diffs, readable graph logs, a repo-wide grep and a spellbook of aliases.', ['lg', 'gra', 'smite']],
     ['Ghostty', 'ghostty → ~/.config/ghostty', 'teal', 'Catppuccin Frappe on a blurred, see-through window. Left Option sends Alt, right Option still types accents.', ['JetBrainsMono']],
-    ['WezTerm', 'wezterm → ~/.config/wezterm', 'gold', 'Tokyo Night with a purple active tab. Ctrl-Shift-E renames the tab.', ['JetBrainsMono']],
   ];
   $('#config-cards').append(...configs.map(([name, path, color, text, tags]) => {
     const card = el('article', { className: 'card' },

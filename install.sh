@@ -19,7 +19,7 @@ Usage: ./install.sh [options]
 
   --dry-run     Show what would happen and change nothing
   --links-only  Link the configs, skip Homebrew packages and toolchains
-  --no-apps     Skip Ghostty, WezTerm and Karabiner-Elements
+  --no-apps     Skip Ghostty and Karabiner-Elements
   --help        Show this help
 USAGE
 }
@@ -77,7 +77,6 @@ casks_to_skip() {
     "grok-build grok" \
     "antigravity-cli agy" \
     "ghostty /Applications/Ghostty.app" \
-    "wezterm /Applications/WezTerm.app" \
     "karabiner-elements /Applications/Karabiner-Elements.app"; do
     cask="${entry%% *}"
     probe="${entry#* }"
@@ -88,7 +87,7 @@ casks_to_skip() {
     fi
   done
   if [ "$APPS" = 0 ]; then
-    skip="$skip ghostty wezterm karabiner-elements"
+    skip="$skip ghostty karabiner-elements"
   fi
   printf '%s' "${skip# }"
 }

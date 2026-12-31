@@ -57,5 +57,4 @@ cask "antigravity-cli" # `agy`, Google's replacement for gemini-cli
 
 # Apps (./install.sh --no-apps skips these)
 cask "ghostty"
-cask "wezterm"
 cask "karabiner-elements"

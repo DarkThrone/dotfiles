@@ -74,7 +74,7 @@ cd ~/dotfiles
 |---|---|
 | `--dry-run` | Show every step and change nothing |
 | `--links-only` | Skip Homebrew packages and toolchains |
-| `--no-apps` | Skip Ghostty, WezTerm and Karabiner-Elements |
+| `--no-apps` | Skip Ghostty and Karabiner-Elements |
 
 It replaces `~/.zshrc` and `~/.zimrc`, and keeps the old ones as `.pre-dotfiles`. Do these yourself:
 
@@ -102,7 +102,6 @@ stow -D --dotfiles -d zsh -t ~ home
 | `dot-config/git` | `~/.config/git` | `diff-so-fancy`, graph logs (`lg`), repo-wide grep (`gra`) and the spells below |
 | `dot-config/karabiner` | `~/.config/karabiner` | Caps Lock layer |
 | `dot-config/ghostty` | `~/.config/ghostty` | Catppuccin Frappe, blurred background, left Option as Alt |
-| `dot-config/wezterm` | `~/.config/wezterm` | Tokyo Night, `Ctrl-Shift-E` renames the tab |
 | `zsh/home` | `~/.zshrc`, `~/.zimrc` | A short loader and the Zim module list |
 | `zsh/config/zsh` | `~/.config/zsh` | The zsh config, [split by topic](#zsh) |
 | `dot-zim/modules` | `~/.zim-local` | `gco`, `gadd` and `get_tests` |
@@ -118,7 +117,7 @@ stow -D --dotfiles -d zsh -t ~ home
 | Languages | `rustup`, `go`, `fnm`, `pnpm`, `yarn`, `bun`, `odin`, `ols`, `llvm`, `cmake`, `ninja` |
 | Disk space | `dust`, `duf` |
 | Coding agents | `claude-code`, `codex`, `grok-build`, `antigravity-cli` |
-| Apps | Ghostty, WezTerm, Karabiner-Elements |
+| Apps | Ghostty, Karabiner-Elements |
 
 `antigravity-cli` is there instead of `gemini-cli`, which Google retired and Homebrew disabled in December 2026.
 
@@ -236,7 +235,7 @@ cd .. && git add dot-config && git commit -m "Update dot-config"
 
 ## Troubleshooting
 
-- **`Ctrl-Shift-H` acts like `Ctrl-H`.** The terminal has to report them separately. Reload tmux with `Ctrl-A` then `r`, and check nothing else grabs the keys. `wezterm.lua` already frees the ones WezTerm uses.
+- **`Ctrl-Shift-H` acts like `Ctrl-H`.** The terminal has to report them separately. Reload tmux with `Ctrl-A` then `r`, and check nothing else grabs the keys.
 - **Treesitter parsers don't build.** You need Neovim 0.12+ and the `tree-sitter` CLI, which is the `tree-sitter-cli` formula.
 - **`node` is the wrong version.** Run `fnm current` in the project. If the pinned version is missing, run `fnm install --use` there.
 - **The wrong copy of a tool runs.** `whence -a go` lists every copy in the order they are found. Homebrew comes before `~/.cargo/bin`, `~/go/bin` and `~/.bun/bin`.
