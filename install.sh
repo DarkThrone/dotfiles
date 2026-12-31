@@ -11,6 +11,8 @@ ZIM_LOCAL="$HOME/.zim-local"
 DRY_RUN=0
 BREW=1
 APPS=1
+UPGRADE=0
+SIGNING_KEY=""
 WARNINGS=0
 
 usage() {
@@ -20,6 +22,7 @@ Usage: ./install.sh [options]
   --dry-run     Show what would happen and change nothing
   --links-only  Link the configs, skip Homebrew packages and toolchains
   --no-apps     Skip Ghostty and Karabiner-Elements
+  --upgrade     Also upgrade the Brewfile tools and Rust. ./update.sh uses this
   --help        Show this help
 USAGE
 }
@@ -93,16 +96,17 @@ casks_to_skip() {
 }
 
 install_packages() {
-  local skip
+  local skip upgrade=--no-upgrade
+  [ "$UPGRADE" = 0 ] || upgrade=--upgrade
   step "Homebrew packages"
   ensure_brew
   if ! command -v brew >/dev/null 2>&1; then
-    info "would run: brew bundle --no-upgrade --file=$REPO/Brewfile"
+    info "would run: brew bundle $upgrade --file=$REPO/Brewfile"
     return 0
   fi
   skip="$(casks_to_skip)"
   export HOMEBREW_BUNDLE_CASK_SKIP="$skip"
-  if ! run brew bundle --no-upgrade --file="$REPO/Brewfile"; then
+  if ! run brew bundle "$upgrade" --file="$REPO/Brewfile"; then
     warn "some packages failed to install. Run ./install.sh again to retry them"
   fi
 }
@@ -148,12 +152,11 @@ back_up() {
   info "kept your old $(basename "$target") as $backup"
 }
 
-# Lists what a package links, as "source<TAB>link" lines: its folders, and files
-# named dot-*. The "dot-" stands for ".", which is stow's --dotfiles naming.
+# Lists what a package links, as "source<TAB>link" lines. A leading "dot-"
+# stands for ".", which is stow's --dotfiles naming.
 package_items() {
   local root="$1/$2" target="$3" path name
-  for path in "$root"/*/ "$root"/dot-*; do
-    path="${path%/}"
+  for path in "$root"/*; do
     [ -e "$path" ] || continue
     name="${path##*/}"
     case "$name" in dot-*) name=".${name#dot-}" ;; esac
@@ -222,6 +225,16 @@ link_package() {
   die "stow could not link $package. Your old configs are back where they were"
 }
 
+# These folders also hold logins and history, so a link to somewhere else stays
+# as it is instead of being moved out of the way.
+link_agent() {
+  if [ -L "$2" ]; then
+    warn "$2 is a symlink, so its instructions file was not linked"
+    return 0
+  fi
+  link_package "$REPO/agents" "$1" "$2"
+}
+
 link_configs() {
   step "Links"
   if ! command -v stow >/dev/null 2>&1 && [ "$DRY_RUN" = 0 ]; then
@@ -240,6 +253,70 @@ link_configs() {
   # package reaches into it from ~ and only links to this repo are there.
   link_package "$REPO/zsh" config "$CONFIG_HOME"
   link_package "$REPO/zsh" home "$HOME"
+  link_agent claude "$HOME/.claude"
+  link_agent codex "$HOME/.codex"
+}
+
+ask() {
+  local prompt="$1" default="$2" answer
+  read -r -p "    $prompt${default:+ [$default]}: " answer || true
+  printf '%s' "${answer:-$default}"
+}
+
+# Your name, email and signing key go in ~/.gitconfig.local, which the shared
+# git config includes. Anything already set there is left alone.
+setup_git() {
+  local file="$HOME/.gitconfig.local" signers="$HOME/.ssh/allowed_signers"
+  local name email key
+  step "Git identity"
+  name="$(git config --file "$file" user.name 2>/dev/null || true)"
+  email="$(git config --file "$file" user.email 2>/dev/null || true)"
+  if [ "$DRY_RUN" = 1 ]; then
+    if [ -n "$name" ] && [ -n "$email" ]; then
+      info "$name <$email>"
+    else
+      info "would ask for your name and email, and save them in $file"
+    fi
+    info "would sign commits with your SSH key, if you have one"
+    return 0
+  fi
+
+  if [ -z "$name" ] || [ -z "$email" ]; then
+    if [ ! -t 0 ]; then
+      warn "git doesn't know who you are. Run ./install.sh --links-only in a terminal to set it"
+      return 0
+    fi
+    [ -n "$name" ] || name="$(ask "Your name for commits" "$(git config --global user.name || true)")"
+    [ -n "$email" ] || email="$(ask "Your email for commits" "$(git config --global user.email || true)")"
+    if [ -z "$name" ] || [ -z "$email" ]; then
+      warn "git needs a name and an email before you can commit. Run ./install.sh again to set them"
+      return 0
+    fi
+    git config --file "$file" user.name "$name"
+    git config --file "$file" user.email "$email"
+  fi
+  info "$name <$email>"
+
+  if git config --file "$file" user.signingKey >/dev/null 2>&1; then
+    return 0
+  fi
+  for key in id_ed25519 id_ecdsa id_rsa; do
+    key="$HOME/.ssh/$key.pub"
+    [ -f "$key" ] || continue
+    git config --file "$file" gpg.format ssh
+    git config --file "$file" user.signingKey "$key"
+    git config --file "$file" commit.gpgSign true
+    git config --file "$file" tag.gpgSign true
+    # Lets `git log --show-signature` recognise your own commits.
+    git config --file "$file" gpg.ssh.allowedSignersFile "$signers"
+    if ! grep -qsF "$(cut -d' ' -f2 "$key")" "$signers"; then
+      printf '%s namespaces="git" %s\n' "$email" "$(cut -d' ' -f1,2 "$key")" >> "$signers"
+    fi
+    SIGNING_KEY="$key"
+    info "signing commits with $key"
+    return 0
+  done
+  info "commits are not signed, because there is no SSH key in ~/.ssh"
 }
 
 # rustup and fnm are installed without a compiler or a Node version. Only fills
@@ -258,6 +335,10 @@ setup_toolchains() {
     if ! rustup default >/dev/null 2>&1; then
       info "installing stable Rust"
       rustup default stable >/dev/null 2>&1 || warn "rustup could not install stable Rust"
+    fi
+    if [ "$UPGRADE" = 1 ]; then
+      info "updating stable Rust"
+      rustup update stable >/dev/null 2>&1 || warn "rustup could not update stable Rust"
     fi
     rustup component add clippy rustfmt rust-analyzer rust-src >/dev/null 2>&1 \
       || warn "rustup could not add clippy, rustfmt and rust-analyzer"
@@ -342,7 +423,14 @@ next_steps() {
   done
   info "Open a new terminal, or run: exec zsh"
   info "Start tmux and press Ctrl-A, then Shift-I, to install its plugins"
-  info "Check the [user] name and email in ~/.config/git/config"
+  if [ -n "$SIGNING_KEY" ]; then
+    info "Add your key to GitHub as a signing key, so commits show as verified:"
+    info "  gh auth refresh -h github.com -s admin:ssh_signing_key"
+    info "  gh ssh-key add $SIGNING_KEY --type signing"
+  fi
+  if [ ! -e "$HOME/.local/state/dotfiles/macos-defaults.tsv" ]; then
+    info "Set up the keyboard, Finder, Dock and Touch ID: ./macos.sh --dry-run"
+  fi
   if [ "$WARNINGS" -gt 0 ]; then
     printf '\nFinished with %s warning(s), listed above.\n' "$WARNINGS"
     return 1
@@ -356,6 +444,7 @@ main() {
       --dry-run) DRY_RUN=1 ;;
       --links-only) BREW=0 ;;
       --no-apps) APPS=0 ;;
+      --upgrade) UPGRADE=1 ;;
       -h | --help)
         usage
         exit 0
@@ -377,6 +466,7 @@ main() {
     load_brew || true
   fi
   link_configs
+  setup_git
   [ "$BREW" = 0 ] || setup_toolchains
   install_plugins
   [ "$BREW" = 0 ] || check_toolchains

@@ -12,3 +12,13 @@ function zcfg {
 function uzsh {
   exec zsh
 }
+
+# Pick a project and open its tmux session. Also prefix + f inside tmux.
+function proj {
+  "${HOME}/.config/tmux/project.sh" "$@"
+}
+
+# Update the dotfiles and everything they install. ~/.zshrc links into the repo.
+function dotup {
+  "${${:-${HOME}/.zshrc}:A:h:h:h}/update.sh" "$@"
+}

@@ -22,6 +22,7 @@ brew "eza"
 brew "zoxide"
 brew "btop"
 brew "tealdeer"
+brew "direnv"
 
 # Dev tools
 brew "jq"
