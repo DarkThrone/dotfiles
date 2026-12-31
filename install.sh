@@ -155,6 +155,11 @@ link_package() {
   local moved_from=() moved_to=()
 
   if [ -z "$(ls -A "$dir/$package" 2>/dev/null)" ]; then
+    if [ "$DRY_RUN" = 1 ]; then
+      info "$package is not downloaded yet, so its links and backups can't be listed"
+      info "to see them, run: git submodule update --init"
+      return 0
+    fi
     warn "$package is empty, so there is nothing to link"
     return 0
   fi
