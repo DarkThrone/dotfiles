@@ -314,7 +314,6 @@ zmodule DarkThrone/dot-zim --root modules/yarngud</pre></div>
     <div class="split" id="setup-full" hidden>
       <div class="panel">
         <h3>1. Clone with submodules</h3>
-        <p class="note">The submodules use SSH, so you need a key on your GitHub account.</p>
         <div class="code"><button type="button" class="copy">Copy</button><pre>git clone --recurse-submodules https://github.com/DarkThrone/dotfiles.git ~/dotfiles
 cd ~/dotfiles</pre></div>
         <h3>2. Run the installer</h3>
@@ -361,7 +360,7 @@ cd ~/dotfiles</pre></div>
           <g class="node" data-node="root" tabindex="0" role="button" transform="translate(125,165)"><rect x="-100" y="-34" width="200" height="68"/><text y="-7">dotfiles</text><text class="sub" y="14">installer and zsh config</text></g>
           <g class="node" style="--accent: var(--purple)" data-node="config" tabindex="0" role="button" transform="translate(410,65)"><rect x="-95" y="-34" width="190" height="68"/><text y="-7">dot-config</text><text class="sub" y="14">submodule, app configs</text></g>
           <g class="node" style="--accent: var(--teal)" data-node="zim" tabindex="0" role="button" transform="translate(410,165)"><rect x="-95" y="-34" width="190" height="68"/><text y="-7">dot-zim</text><text class="sub" y="14">submodule, zsh helpers</text></g>
-          <g class="node" style="--accent: var(--gold)" data-node="ci" tabindex="0" role="button" transform="translate(410,265)"><rect x="-95" y="-34" width="190" height="68"/><text y="-7">pages.yml</text><text class="sub" y="14">runs on push to main</text></g>
+          <g class="node" style="--accent: var(--gold)" data-node="ci" tabindex="0" role="button" transform="translate(410,265)"><rect x="-95" y="-34" width="190" height="68"/><text y="-7">publish-site.sh</text><text class="sub" y="14">run after a change</text></g>
           <g class="node" style="--accent: var(--purple)" data-node="home" tabindex="0" role="button" transform="translate(710,65)"><rect x="-110" y="-34" width="220" height="68"/><text y="-7">~/.config</text><text class="sub" y="14">one symlink per app</text></g>
           <g class="node" style="--accent: var(--teal)" data-node="zimfw" tabindex="0" role="button" transform="translate(710,165)"><rect x="-110" y="-34" width="220" height="68"/><text y="-7">~/.zim-local</text><text class="sub" y="14">loaded by ~/.zimrc</text></g>
           <g class="node" style="--accent: var(--gold)" data-node="site" tabindex="0" role="button" transform="translate(710,265)"><rect x="-110" y="-34" width="220" height="68"/><text y="-7">This site</text><text class="sub" y="14">overview + keymaps</text></g>
@@ -621,7 +620,7 @@ cd ~/dotfiles</pre></div>
     root: ['dotfiles', 'The public repo you clone. It holds the installer, the Brewfile, the zsh config, the macOS settings, the coding agent setup, this site and a pinned commit for each submodule.', 'Updating a config means committing in the submodule first, then moving the pin here.'],
     config: ['dot-config', 'One folder per app: Neovim, tmux, git, Ghostty, Karabiner, lazygit, yazi, bat and btop. It also holds the skills for the coding agents.', 'The keymap page is generated from its Neovim folder.'],
     zim: ['dot-zim', 'Two small Zimfw modules, gitgud and yarngud, which wrap git and test files in fzf.', 'It is public and works without the rest of the setup.'],
-    ci: ['pages.yml', 'Checks out the pinned dot-config, then runs Neovim headless to read the keymaps out of the Lua source with Tree-sitter.', 'No plugins load, so the build is quick and has nothing to install but Neovim.'],
+    ci: ['publish-site.sh', 'Runs Neovim headless to read the keymaps out of the Lua source with Tree-sitter.', 'No plugins load, so the build takes a second. The result goes to the gh-pages branch.'],
     home: ['~/.config', 'Each app reads its own folder here. The folders are symlinks, so editing a live config edits the repo.', 'Nothing is overwritten: the installer renames an existing config before it links the new one.'],
     zimfw: ['~/.zim-local', 'Links to the modules on disk, so you can edit them in place. ~/.zimrc tells Zimfw to load them from here.', 'Without the rest of the setup, point Zimfw at the public repo instead.'],
     site: ['This site', 'This page plus the generated cheatsheet, published to GitHub Pages.', 'Both follow the look of the 0xE8 website.'],
