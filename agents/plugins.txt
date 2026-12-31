@@ -1,0 +1,12 @@
+# Plugins for the coding agents, installed by agents/sync.sh.
+# A marketplace line is: marketplace <name> <GitHub repo>
+
+marketplace claude-plugins-official anthropics/claude-plugins-official
+
+superpowers@claude-plugins-official
+frontend-design@claude-plugins-official
+skill-creator@claude-plugins-official
+code-review@claude-plugins-official
+feature-dev@claude-plugins-official
+typescript-lsp@claude-plugins-official
+clangd-lsp@claude-plugins-official

@@ -114,12 +114,21 @@ install_packages() {
 # Only fills in empty submodules. Updating one that is already checked out
 # would move it off the branch you are working on.
 fetch_submodule() {
-  local name="$1"
-  if [ -n "$(ls -A "$REPO/$name" 2>/dev/null)" ]; then
+  local repo="$1" name="$2"
+  if [ -n "$(ls -A "$repo/$name" 2>/dev/null)" ]; then
     return 0
   fi
-  run git -C "$REPO" submodule update --init "$name" \
-    || warn "could not fetch $name. It needs SSH access to its GitHub repo"
+  run git -C "$repo" submodule update --init "$name" \
+    || warn "could not fetch $name. Check that you have access to its GitHub repo"
+}
+
+# dot-config has submodules of its own, for the skills that live in other repos.
+fetch_skill_repos() {
+  local name
+  [ -f "$REPO/dot-config/.gitmodules" ] || return 0
+  while read -r _ name; do
+    fetch_submodule "$REPO/dot-config" "$name"
+  done < <(git config --file "$REPO/dot-config/.gitmodules" --get-regexp '\.path$')
 }
 
 # Moves whatever is at $1 out of the way unless it already points at $2.
@@ -245,8 +254,9 @@ link_configs() {
   fi
   # Without a real ~/.config, stow would link the whole folder into this repo.
   [ -d "$CONFIG_HOME" ] || run mkdir -p "$CONFIG_HOME"
-  fetch_submodule dot-config
-  fetch_submodule dot-zim
+  fetch_submodule "$REPO" dot-config
+  fetch_submodule "$REPO" dot-zim
+  fetch_skill_repos
   link_package "$REPO" dot-config "$CONFIG_HOME"
   link_package "$REPO/dot-zim" modules "$ZIM_LOCAL"
   # Two packages, because stow merges ~/.config into a single link when one
@@ -255,6 +265,20 @@ link_configs() {
   link_package "$REPO/zsh" home "$HOME"
   link_agent claude "$HOME/.claude"
   link_agent codex "$HOME/.codex"
+  link_agent gemini "$HOME/.gemini"
+}
+
+sync_agents() {
+  local options=()
+  step "Coding agents"
+  if ! command -v jq >/dev/null 2>&1; then
+    [ "$DRY_RUN" = 1 ] || warn "jq is not installed, so skills, MCP servers and plugins were skipped"
+    return 0
+  fi
+  [ "$DRY_RUN" = 0 ] || options+=(--dry-run)
+  [ "$UPGRADE" = 0 ] || options+=(--upgrade)
+  "$REPO/agents/sync.sh" ${options[@]+"${options[@]}"} \
+    || warn "some agents are not fully set up. Run agents/sync.sh to try again"
 }
 
 ask() {
@@ -466,6 +490,7 @@ main() {
     load_brew || true
   fi
   link_configs
+  sync_agents
   setup_git
   [ "$BREW" = 0 ] || setup_toolchains
   install_plugins

@@ -22,3 +22,8 @@ function proj {
 function dotup {
   "${${:-${HOME}/.zshrc}:A:h:h:h}/update.sh" "$@"
 }
+
+# Give every coding agent the skills, MCP servers and plugins in the dotfiles.
+function agentsync {
+  "${${:-${HOME}/.zshrc}:A:h:h:h}/agents/sync.sh" "$@"
+}

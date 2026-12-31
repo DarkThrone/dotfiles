@@ -29,10 +29,12 @@ flowchart LR
   HOMEZSH["~/.zshrc, ~/.zimrc<br/>and ~/.config/zsh"]
   ZIMLOCAL["~/.zim-local<br/>loaded by ~/.zimrc"]
   SITE["GitHub Pages<br/>overview + keymaps"]
+  AGENTS["Claude Code, Codex,<br/>Grok, Antigravity"]
 
   ROOT --> CONFIG -->|"stow"| HOME
   ROOT --> ZIM -->|"stow"| ZIMLOCAL
   ROOT --> ZSH -->|"stow"| HOMEZSH
+  ROOT -->|"agents/sync.sh"| AGENTS
   ROOT --> CI --> SITE
   CONFIG -.->|"keymaps read from the Lua source"| CI
 ```
@@ -66,10 +68,11 @@ cd ~/dotfiles
 1. Installs Homebrew if it's missing, then whatever is missing from the [`Brewfile`](Brewfile). It doesn't upgrade anything, and it leaves alone any agent or app you installed another way.
 2. Renames configs that are in the way, so `~/.config/nvim` becomes `~/.config/nvim.pre-dotfiles`. Nothing is deleted.
 3. Links every folder in `dot-config` into `~/.config`, the zsh config and agent instructions into place, and the zsh helpers into `~/.zim-local`, with [GNU Stow](https://www.gnu.org/software/stow/).
-4. Asks for your git name and email the first time, and signs your commits with your SSH key.
-5. Installs stable Rust and the latest LTS Node, unless you already have a default.
-6. Installs the Zim modules, restores the pinned Neovim plugins and downloads TPM, the tmux plugin manager.
-7. Builds and runs a small program in every language from a new shell, so a wrong path shows up right away.
+4. Gives every coding agent the same [skills, MCP servers and plugins](#coding-agents).
+5. Asks for your git name and email the first time, and signs your commits with your SSH key.
+6. Installs stable Rust and the latest LTS Node, unless you already have a default.
+7. Installs the Zim modules, restores the pinned Neovim plugins and downloads TPM, the tmux plugin manager.
+8. Builds and runs a small program in every language from a new shell, so a wrong path shows up right away.
 
 | Option | What it does |
 |---|---|
@@ -113,7 +116,11 @@ stow -D -d zsh -t ~/.config config
 stow -D --dotfiles -d zsh -t ~ home
 stow -D -d agents -t ~/.claude claude
 stow -D -d agents -t ~/.codex codex
+stow -D -d agents -t ~/.gemini gemini
+find ~/.agents/skills ~/.claude/skills -type l -lname "$PWD/dot-config/agents/*" -delete
 ```
+
+MCP servers and plugins stay installed. Remove them with `claude mcp remove`, `codex mcp remove` and each agent's `plugin` command.
 
 For the macOS settings, run `./macos.sh --undo`.
 
@@ -127,7 +134,7 @@ For the macOS settings, run `./macos.sh --undo`.
 | `dot-config/karabiner` | `~/.config/karabiner` | Caps Lock layer |
 | `dot-config/lazygit`, `yazi`, `bat`, `btop` | `~/.config` | The Catppuccin Frappe theme, to match Ghostty. lazygit shows diffs with `diff-so-fancy` |
 | `dot-config/ghostty` | `~/.config/ghostty` | Catppuccin Frappe, blurred background, left Option as Alt |
-| `agents` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` | One instructions file for Claude Code and Codex |
+| `agents` | `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` | One set of instructions, skills, MCP servers and plugins for [every coding agent](#coding-agents) |
 | `zsh/home` | `~/.zshrc`, `~/.zimrc` | A short loader and the Zim module list |
 | `zsh/config/zsh` | `~/.config/zsh` | The zsh config, [split by topic](#zsh) |
 | `dot-zim/modules` | `~/.zim-local` | `gco`, `gadd` and `get_tests` |
@@ -142,7 +149,7 @@ For the macOS settings, run `./macos.sh --undo`.
 | Development | `jq`, `yq`, `xh`, `ast-grep`, `hyperfine`, `lazydocker`, `glow` |
 | Languages | `rustup`, `go`, `fnm`, `pnpm`, `yarn`, `bun`, `odin`, `ols`, `llvm`, `cmake`, `ninja` |
 | Disk space | `dust`, `duf` |
-| Coding agents | `claude-code`, `codex`, `grok-build`, `antigravity-cli` |
+| Coding agents | `claude-code`, `codex`, `grok-build`, `antigravity-cli`, `github-mcp-server`, `typescript-language-server` |
 | Apps | Ghostty, Karabiner-Elements |
 
 `antigravity-cli` is there instead of `gemini-cli`, which Google retired and Homebrew disabled in December 2026.
@@ -165,6 +172,26 @@ Test all of them from any terminal:
 ```
 
 Neovim installs its own language servers with Mason.
+
+## Coding agents
+
+Claude Code, Codex, Grok and Antigravity get the same setup from one place:
+
+| What | Where it lives | How it gets there |
+|---|---|---|
+| Instructions | `agents/AGENTS.md` | Linked for Claude Code, Codex and Antigravity. Grok reads Claude's |
+| Skills | `dot-config/agents`, private | Each skill is linked into `~/.agents/skills` and `~/.claude/skills` |
+| MCP servers | [`agents/mcp.json`](agents/mcp.json) | Added to Claude Code, Codex and Antigravity. Grok reads Claude's |
+| Plugins | [`agents/plugins.txt`](agents/plugins.txt) | Installed in Claude Code and Codex. Antigravity gets a converted copy of Claude's, and Grok loads Claude's |
+
+After changing any of them, run `agentsync`, or `agents/sync.sh` here. `install.sh` and `dotup` run it too. `--dry-run` shows what it would do.
+
+- **Your own additions stay.** A skill or MCP server you added yourself is left alone, even if one here has the same name. The script lists those as "kept your own".
+- **Taking something off the list.** An MCP server is removed from every agent, unless you changed it there. A skill's links are removed. A plugin stays installed until you remove it.
+- **No tokens in git.** The GitHub server gets its token from `gh`, so run `gh auth login` once. It can do whatever that login can do.
+- **Playwright** opens Google Chrome, which the `Brewfile` doesn't install.
+
+A server in `mcp.json` has a `command`, `args` and `env`, or a `url`. If a remote server needs a login, sign in from each agent, for example with `codex mcp login`.
 
 ## A quick tour
 
@@ -245,7 +272,9 @@ Anything for one machine only goes in `~/.zshrc.local`. It loads last and isn't 
 
 **Look for projects in more folders.** Set `PROJECT_DIRS` in `~/.zshrc.local`, for example `export PROJECT_DIRS="$HOME/personal:$HOME/work"`, then restart tmux.
 
-**Change what the coding agents are told.** Edit `agents/AGENTS.md`. Logins, settings and history stay in `~/.claude` and `~/.codex`, outside git.
+**Change what the coding agents are told.** Edit `agents/AGENTS.md`. Logins, settings and history stay in each agent's own folder, outside git.
+
+**Add a skill.** Create `dot-config/agents/skills/<name>/SKILL.md` and run `agentsync`. Skills that have their own repo are submodules in `dot-config/agents`.
 
 **Change a config.** Commit and push inside the submodule first, then move the pin here:
 
@@ -273,6 +302,8 @@ cd .. && git add dot-config && git commit -m "Update dot-config"
 - **`node` is the wrong version.** Run `fnm current` in the project. If the pinned version is missing, run `fnm install --use` there.
 - **The wrong copy of a tool runs.** `whence -a go` lists every copy in the order they are found. Homebrew comes before `~/.cargo/bin`, `~/go/bin` and `~/.bun/bin`.
 - **`git status` shows changes in `zsh/home/dot-zshrc`.** Some installers add lines to `~/.zshrc`, which is a link to it. Move them to `~/.zshrc.local`.
+- **An MCP server doesn't start.** Run `claude mcp list` in a project you've opened in Claude Code. It tries each one. They need `node` or `gh` from your shell, so an agent opened from the Dock may not find them.
+- **Grok says it has no MCP servers.** `grok mcp list` only shows its own. `grok inspect` shows the ones it reads from Claude Code.
 - **Icons show up as boxes.** Install JetBrainsMono Nerd Font.
 - **Commits have the wrong author.** Your name, email and signing key are in `~/.gitconfig.local`. A `[user]` block in `~/.gitconfig` wins over it.
 - **Commits fail to sign.** If your SSH key has a passphrase, load it with `ssh-add --apple-use-keychain`. To stop signing, run `git config --file ~/.gitconfig.local commit.gpgSign false`.

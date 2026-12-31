@@ -55,6 +55,8 @@ cask "claude-code"
 cask "codex"
 cask "grok-build" # the `grok` formula is an unrelated regex tool
 cask "antigravity-cli" # `agy`, Google's replacement for gemini-cli
+brew "github-mcp-server" # agents/mcp.json
+brew "typescript-language-server" # the typescript-lsp plugin
 
 # Apps (./install.sh --no-apps skips these)
 cask "ghostty"
