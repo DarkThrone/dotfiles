@@ -6,4 +6,6 @@ for _part in options path toolchains plugins tools aliases functions; do
 done
 unset _part
 
-[[ -r ${HOME}/.zshrc.local ]] && source "${HOME}/.zshrc.local"
+if [[ -r ${HOME}/.zshrc.local ]]; then
+  source "${HOME}/.zshrc.local"
+fi

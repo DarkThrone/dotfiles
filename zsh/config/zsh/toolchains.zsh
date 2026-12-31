@@ -39,7 +39,7 @@ if (( ${+commands[fnm]} )); then
   eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
   # The hook only runs on `cd`, so also check the folder this shell opened in.
   # With no input it reports a missing version instead of asking to install it.
-  fnm use --silent-if-unchanged --log-level=error </dev/null
+  fnm --log-level=error use --silent-if-unchanged </dev/null
 fi
 
 export PATH
