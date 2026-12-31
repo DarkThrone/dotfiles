@@ -65,22 +65,42 @@ cd ~/dotfiles
 
 1. Installs Homebrew if it's missing, then whatever is missing from the [`Brewfile`](Brewfile). It doesn't upgrade anything, and it leaves alone any agent or app you installed another way.
 2. Renames configs that are in the way, so `~/.config/nvim` becomes `~/.config/nvim.pre-dotfiles`. Nothing is deleted.
-3. Links every folder in `dot-config` into `~/.config`, the zsh config into place, and the zsh helpers into `~/.zim-local`, with [GNU Stow](https://www.gnu.org/software/stow/).
-4. Installs stable Rust and the latest LTS Node, unless you already have a default.
-5. Installs the Zim modules, restores the pinned Neovim plugins and downloads TPM, the tmux plugin manager.
-6. Builds and runs a small program in every language from a new shell, so a wrong path shows up right away.
+3. Links every folder in `dot-config` into `~/.config`, the zsh config and agent instructions into place, and the zsh helpers into `~/.zim-local`, with [GNU Stow](https://www.gnu.org/software/stow/).
+4. Asks for your git name and email the first time, and signs your commits with your SSH key.
+5. Installs stable Rust and the latest LTS Node, unless you already have a default.
+6. Installs the Zim modules, restores the pinned Neovim plugins and downloads TPM, the tmux plugin manager.
+7. Builds and runs a small program in every language from a new shell, so a wrong path shows up right away.
 
 | Option | What it does |
 |---|---|
 | `--dry-run` | Show every step and change nothing |
 | `--links-only` | Skip Homebrew packages and toolchains |
 | `--no-apps` | Skip Ghostty and Karabiner-Elements |
+| `--upgrade` | Also upgrade the Brewfile tools and Rust. `./update.sh` uses this |
 
 It replaces `~/.zshrc` and `~/.zimrc`, and keeps the old ones as `.pre-dotfiles`. Do these yourself:
 
 - Move anything you still need from `~/.zshrc.pre-dotfiles` to `~/.zshrc.local`.
 - Start tmux, then press `Ctrl-A` and `Shift-I` to install its plugins.
-- Put your own name and email in the `[user]` block of `dot-config/git/config`.
+- Add your SSH key to GitHub as a signing key, so your commits show as verified. The installer prints the commands.
+- Set up the Mac itself with `./macos.sh`, described below.
+
+### macOS settings
+
+```shell
+./macos.sh --dry-run
+./macos.sh
+```
+
+| Area | What it sets |
+|---|---|
+| Keyboard | Fast key repeat with a short delay, and holding a key repeats it instead of offering accents. No autocorrect, automatic capitals, smart quotes or smart dashes |
+| Finder | File extensions, hidden files and the path bar are visible. List view, folders first, search in the current folder, no `.DS_Store` files on network drives |
+| Dock | Hides, comes back without a delay, shows no recent apps, and keeps spaces in order |
+| Screenshots | Saved to `~/Pictures/Screenshots`, without window shadows |
+| `sudo` | Accepts Touch ID. It needs your password once, or skip it with `--no-touch-id` |
+
+It saves the old values first, and `./macos.sh --undo` puts them back.
 
 ### Undo
 
@@ -91,7 +111,11 @@ stow -D -t ~/.config dot-config
 stow -D -d dot-zim -t ~/.zim-local modules
 stow -D -d zsh -t ~/.config config
 stow -D --dotfiles -d zsh -t ~ home
+stow -D -d agents -t ~/.claude claude
+stow -D -d agents -t ~/.codex codex
 ```
+
+For the macOS settings, run `./macos.sh --undo`.
 
 ## What's inside
 
@@ -101,7 +125,9 @@ stow -D --dotfiles -d zsh -t ~ home
 | `dot-config/tmux` | `~/.config/tmux` | `Ctrl-A` prefix, `\|` and `-` to split, pane movement shared with Neovim, plugins through TPM |
 | `dot-config/git` | `~/.config/git` | `diff-so-fancy`, graph logs (`lg`), repo-wide grep (`gra`) and the spells below |
 | `dot-config/karabiner` | `~/.config/karabiner` | Caps Lock layer |
+| `dot-config/lazygit`, `yazi`, `bat`, `btop` | `~/.config` | The Catppuccin Frappe theme, to match Ghostty. lazygit shows diffs with `diff-so-fancy` |
 | `dot-config/ghostty` | `~/.config/ghostty` | Catppuccin Frappe, blurred background, left Option as Alt |
+| `agents` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` | One instructions file for Claude Code and Codex |
 | `zsh/home` | `~/.zshrc`, `~/.zimrc` | A short loader and the Zim module list |
 | `zsh/config/zsh` | `~/.config/zsh` | The zsh config, [split by topic](#zsh) |
 | `dot-zim/modules` | `~/.zim-local` | `gco`, `gadd` and `get_tests` |
@@ -112,7 +138,7 @@ stow -D --dotfiles -d zsh -t ~ home
 |---|---|
 | The configs | `stow`, `neovim`, `tree-sitter-cli`, `tmux`, `fzf`, `fd`, `ripgrep`, `diff-so-fancy`, JetBrainsMono Nerd Font |
 | Git and files | `gh`, `lazygit`, `yazi` |
-| Every day | `bat`, `eza`, `zoxide`, `btop`, `tealdeer` |
+| Every day | `bat`, `eza`, `zoxide`, `btop`, `tealdeer`, `direnv` |
 | Development | `jq`, `yq`, `xh`, `ast-grep`, `hyperfine`, `lazydocker`, `glow` |
 | Languages | `rustup`, `go`, `fnm`, `pnpm`, `yarn`, `bun`, `odin`, `ols`, `llvm`, `cmake`, `ninja` |
 | Disk space | `dust`, `duf` |
@@ -149,6 +175,7 @@ Neovim installs its own language servers with Mason.
 | `Ctrl-Shift-H/J/K/L` | Move left, down, up or right across Neovim splits, terminals inside Neovim and tmux panes |
 | `Ctrl-A` then `\|` or `-` | Split the tmux pane |
 | `Ctrl-A` then `Shift-H/J/K/L` | Resize the tmux pane, repeatable |
+| `Ctrl-A` then `f` | Pick a project from `~/personal` and jump to its session |
 | `Ctrl-A` then `r` | Reload `tmux.conf` |
 
 Plain `Ctrl-L` is left alone, so it still clears the shell and Neovim's multicursors.
@@ -189,9 +216,9 @@ The leader key is `Space`. These are the ones to learn first. The rest are in th
 | `path.zsh` | Homebrew and `~/.local/bin` |
 | `toolchains.zsh` | Rust, Go, Node, Bun, Odin, C and C++ |
 | `plugins.zsh` | Zim. The modules are listed in `~/.zimrc` |
-| `tools.zsh` | fzf and zoxide |
-| `aliases.zsh` | Aliases |
-| `functions.zsh` | `vimcfg` and `zcfg` open the configs, `uzsh` restarts the shell |
+| `tools.zsh` | fzf, zoxide, direnv and lazygit |
+| `aliases.zsh` | Aliases. `ls`, `ll`, `la` and `lt` (a tree) use eza |
+| `functions.zsh` | `vimcfg` and `zcfg` open the configs, `uzsh` restarts the shell, `proj` picks a project, `dotup` updates everything |
 
 Anything for one machine only goes in `~/.zshrc.local`. It loads last and isn't in git.
 
@@ -213,6 +240,12 @@ Anything for one machine only goes in `~/.zshrc.local`. It loads last and isn't 
 | `divine` | `log` | | `teleport` | `mv` |
 
 ## Maintenance
+
+**Update everything.** Run `dotup` from anywhere, or `./update.sh` here. It pulls this repo, moves the submodules to their pinned commits, upgrades the Brewfile tools and Rust, then runs the toolchain check. A submodule with work that isn't pinned yet is left alone. Node stays on your default version.
+
+**Look for projects in more folders.** Set `PROJECT_DIRS` in `~/.zshrc.local`, for example `export PROJECT_DIRS="$HOME/personal:$HOME/work"`, then restart tmux.
+
+**Change what the coding agents are told.** Edit `agents/AGENTS.md`. Logins, settings and history stay in `~/.claude` and `~/.codex`, outside git.
 
 **Change a config.** Commit and push inside the submodule first, then move the pin here:
 
@@ -241,4 +274,6 @@ cd .. && git add dot-config && git commit -m "Update dot-config"
 - **The wrong copy of a tool runs.** `whence -a go` lists every copy in the order they are found. Homebrew comes before `~/.cargo/bin`, `~/go/bin` and `~/.bun/bin`.
 - **`git status` shows changes in `zsh/home/dot-zshrc`.** Some installers add lines to `~/.zshrc`, which is a link to it. Move them to `~/.zshrc.local`.
 - **Icons show up as boxes.** Install JetBrainsMono Nerd Font.
-- **Commits have the wrong author.** Edit the `[user]` block in `dot-config/git/config`.
+- **Commits have the wrong author.** Your name, email and signing key are in `~/.gitconfig.local`. A `[user]` block in `~/.gitconfig` wins over it.
+- **Commits fail to sign.** If your SSH key has a passphrase, load it with `ssh-add --apple-use-keychain`. To stop signing, run `git config --file ~/.gitconfig.local commit.gpgSign false`.
+- **`sudo` still wants a password in tmux.** Touch ID may not work inside tmux. Use the password, or a terminal window outside tmux.
