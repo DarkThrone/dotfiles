@@ -1,4 +1,4 @@
-# Plugins for Claude Code and Codex, installed by agents/sync.sh.
+# Plugins for the coding agents, installed by agents/sync.sh.
 # A marketplace line is: marketplace <name> <GitHub repo>
 
 marketplace claude-plugins-official anthropics/claude-plugins-official

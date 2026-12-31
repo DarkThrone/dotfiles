@@ -3,7 +3,7 @@
 #
 #   skills       from dot-config/agents, linked one by one
 #   mcp.json     added to Claude Code, Codex and Antigravity (Grok reads Claude's)
-#   plugins.txt  installed in Claude Code and Codex
+#   plugins.txt  installed in Claude Code, Codex and Antigravity (Grok loads Claude's)
 #
 # Anything you added to an agent yourself stays, even under the same name.
 # install.sh runs this. Run it on its own after changing one of the lists.
@@ -270,6 +270,43 @@ sync_plugins() {
   [ "$DRY_RUN" = 1 ] || info "$label: $count plugins checked"
 }
 
+# Antigravity can't add Claude's marketplaces, but it converts a Claude plugin
+# from its folder, so this uses the copies Claude Code downloaded.
+# `agy plugin import claude` would bring every plugin, not only the listed ones.
+sync_plugins_agy() {
+  local copies='[]' installed plugin _ name folder source count=0
+  if ! installed="$(agy plugin list --json </dev/null 2>/dev/null | jq -c 'map({(.name): .source}) | add // {}')" \
+    || [ -z "$installed" ]; then
+    warn "could not list the plugins of Antigravity, so they were left alone"
+    return 0
+  fi
+  if command -v claude >/dev/null 2>&1; then
+    copies="$(claude plugin list --json </dev/null 2>/dev/null)" || copies='[]'
+  fi
+  while read -r plugin _; do
+    case "$plugin" in '' | '#'* | marketplace) continue ;; esac
+    count=$((count + 1))
+    name="${plugin%@*}"
+    source="$(jq -r --arg n "$name" '.[$n] // empty' <<<"$installed")"
+    case "$source" in
+      '') ;;
+      antigravity-plugins-*) continue ;; # yours, from Google's marketplace
+      *) [ "$UPGRADE" = 1 ] || continue ;;
+    esac
+    if [ "$DRY_RUN" = 1 ]; then
+      [ -n "$source" ] || info "Antigravity: would install $name"
+      continue
+    fi
+    folder="$(jq -r --arg p "$plugin" 'map(select(.id == $p))[0].installPath // empty' <<<"$copies")"
+    if [ -z "$folder" ]; then
+      warn "Antigravity: could not install $name, because Claude Code doesn't have it"
+    else
+      quiet agy plugin install "$folder" || warn "Antigravity: could not install $name"
+    fi
+  done < "$AGENTS/plugins.txt"
+  [ "$DRY_RUN" = 1 ] || info "Antigravity: $count plugins checked"
+}
+
 # ----------------------------------------------------------------------------
 
 main() {
@@ -304,7 +341,10 @@ main() {
       continue
     fi
     sync_mcp "$agent" "$label" "$wanted"
-    [ "$agent" = agy ] || sync_plugins "$agent" "$label"
+    case "$agent" in
+      agy) sync_plugins_agy ;;
+      *) sync_plugins "$agent" "$label" ;;
+    esac
   done
   [ "$WARNINGS" = 0 ]
 }

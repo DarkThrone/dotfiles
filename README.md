@@ -182,7 +182,7 @@ Claude Code, Codex, Grok and Antigravity get the same setup from one place:
 | Instructions | `agents/AGENTS.md` | Linked for Claude Code, Codex and Antigravity. Grok reads Claude's |
 | Skills | `dot-config/agents`, private | Each skill is linked into `~/.agents/skills` and `~/.claude/skills` |
 | MCP servers | [`agents/mcp.json`](agents/mcp.json) | Added to Claude Code, Codex and Antigravity. Grok reads Claude's |
-| Plugins | [`agents/plugins.txt`](agents/plugins.txt) | Installed in Claude Code and Codex. Grok loads Claude's, and Antigravity gets none |
+| Plugins | [`agents/plugins.txt`](agents/plugins.txt) | Installed in Claude Code and Codex. Antigravity gets a converted copy of Claude's, and Grok loads Claude's |
 
 After changing any of them, run `agentsync`, or `agents/sync.sh` here. `install.sh` and `dotup` run it too. `--dry-run` shows what it would do.
 
