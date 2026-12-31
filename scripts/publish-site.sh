@@ -12,6 +12,7 @@ die() {
   exit 1
 }
 cleanup() {
+  cd "$REPO"
   git -C "$REPO" worktree remove --force "$OUT/site" 2>/dev/null || true
   rm -rf "$OUT"
 }
