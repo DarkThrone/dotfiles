@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neovim 0.12+ Architecture &amp; Keymap Cheatsheet</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Hanken+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Design tokens follow the 0xE8 website (templates/base.html). */
+:root {
+  --font-display: 'Bebas Neue', 'Arial Narrow', Impact, sans-serif;
+  --font-body: 'Canva Sans', 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --bg: #0A0A0A;
+  --bg-alt: #161318;
+  --hero-grad: radial-gradient(120% 120% at 12% 8%, #2A1656 0%, #160B30 38%, #0A0A0A 78%);
+  --ink: #FFFFFF;
+  --ink-soft: rgba(255,255,255,0.66);
+  --ink-softer: rgba(255,255,255,0.55);
+  --border: rgba(255,255,255,0.12);
+  --surface: rgba(255,255,255,0.03);
+  --surface-border: rgba(255,255,255,0.14);
+  --surface-border-hover: rgba(255,255,255,0.26);
+
+  --purple: #A24BF5;
+  --purple-light: #C49BFF;
+  --teal: #00C9A7;
+  --teal-light: #2BE8C4;
+  --gold: #F5D060;
+  --gold-light: #F5D060;
+  --pink: #E8256E;
+  --pink-light: #FF6F9C;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #FFFFFF;
+  --bg-alt: #F7F4FB;
+  --hero-grad: radial-gradient(120% 120% at 12% 8%, #E6D9FF 0%, #F5EFFF 38%, #FFFFFF 78%);
+  --ink: #0A0A0A;
+  --ink-soft: #5B5663;
+  --ink-softer: #6B6673;
+  --border: rgba(10,10,10,0.1);
+  --surface: rgba(10,10,10,0.02);
+  --surface-border: rgba(10,10,10,0.14);
+  --surface-border-hover: rgba(10,10,10,0.3);
+
+  --purple: #7B3FE4;
+  --purple-light: #7B3FE4;
+  --teal: #008B74;
+  --teal-light: #007562;
+  --gold: #F07820;
+  --gold-light: #A84C08;
+  --pink: #A8124A;
+  --pink-light: #A8124A;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-body); min-height: 100vh; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, p, ul { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 3px; }
+code { font-family: var(--font-mono); font-size: 0.88em; color: var(--ink); }
+.container { max-width: 1240px; margin: 0 auto; padding-left: clamp(20px, 5vw, 48px); padding-right: clamp(20px, 5vw, 48px); }
+
+/* Header band */
+.hero { background: var(--hero-grad); }
+.nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; padding-top: 20px; padding-bottom: 20px; }
+.wordmark { display: flex; align-items: baseline; gap: 5px; }
+.wordmark .ox { font-family: var(--font-mono); font-weight: 500; color: var(--ink-softer); font-size: 21px; }
+.wordmark .e8 { font-family: var(--font-display); letter-spacing: 0.04em; font-size: 32px; line-height: 1.2; }
+.nav-links { display: flex; gap: 12px 24px; flex-wrap: wrap; }
+.nav-links > * { font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.nav-links > *:hover { color: var(--purple-light); }
+.hero-copy { padding-top: clamp(24px, 4vw, 40px); padding-bottom: clamp(32px, 4vw, 48px); }
+.eyebrow { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--purple-light); margin-bottom: 16px; }
+.hero-copy h1 { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.01em; line-height: 0.92; font-size: clamp(40px, 7vw, 80px); text-wrap: balance; }
+.lede { font-size: 18px; line-height: 1.5; color: var(--ink-soft); max-width: 680px; margin-top: 20px; text-wrap: pretty; }
+
+/* Architecture map */
+.arch-panel { padding-bottom: clamp(32px, 4vw, 48px); }
+.arch-panel[hidden] { display: none; }
+.arch-split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: stretch; }
+.arch-map, .arch-info { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.arch-map { overflow-x: auto; padding: 10px; display: grid; align-items: center; }
+.arch-svg { width: 100%; min-width: 640px; height: auto; display: block; }
+.arch-info { padding: 26px; }
+.arch-info h3 { font-family: var(--font-display); font-weight: 400; font-size: 26px; line-height: 1; text-transform: uppercase; letter-spacing: 0.01em; margin-bottom: 14px; }
+.arch-info ul { list-style: none; padding: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
+.arch-info li { border-left: 3px solid var(--purple); padding-left: 12px; overflow-wrap: anywhere; }
+.arch-info li + li { margin-top: 12px; }
+@media (max-width: 980px) { .arch-split { grid-template-columns: minmax(0, 1fr); } }
+.nv-edge { fill: none; stroke: var(--surface-border-hover); stroke-width: 1.5; stroke-dasharray: 5 5; animation: nvflow 1.4s linear infinite; }
+@keyframes nvflow { to { stroke-dashoffset: -20; } }
+.nv-node { --accent: var(--ink-softer); cursor: pointer; }
+.nv-node.ok { --accent: var(--teal); }
+.nv-node.violet { --accent: var(--purple); }
+.nv-node rect { fill: var(--surface); stroke: color-mix(in srgb, var(--accent) 60%, transparent); stroke-width: 1.2; rx: 10; transition: fill 200ms ease, stroke 200ms ease; }
+.nv-node:hover rect { stroke: var(--purple-light); }
+.nv-node.active rect { stroke: var(--purple); stroke-width: 2; fill: color-mix(in srgb, var(--purple) 20%, transparent); }
+.nv-node text { fill: var(--ink); font-family: var(--font-display); font-size: 17px; letter-spacing: 0.03em; text-transform: uppercase; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.nv-node .sub { fill: var(--ink-soft); font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0; text-transform: none; }
+
+/* Sticky filter strip */
+.toolbar { position: sticky; top: 0; z-index: 20; background: var(--bg-alt); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.toolbar .container { padding-top: 16px; padding-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+.toolbar-row { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+.live-count { font-family: var(--font-display); font-size: 34px; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; min-width: 218px; }
+.search-wrap { position: relative; flex: 1 1 260px; }
+.search-wrap input { width: 100%; padding: 10px 40px 10px 16px; font: 15px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--surface-border); border-radius: 10px; }
+.search-wrap input::placeholder { color: var(--ink-softer); opacity: 1; }
+.search-wrap input:focus { outline: 2px solid var(--purple); outline-offset: -1px; }
+.slash-hint { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font: 12px var(--font-mono); color: var(--ink-softer); border: 1px solid var(--surface-border); border-radius: 5px; padding: 1px 7px; pointer-events: none; }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pills button { font: 12px/1.4 var(--font-mono); padding: 5px 11px; border-radius: 999px; border: 1px solid var(--surface-border); color: var(--ink-soft); white-space: nowrap; }
+.pills button:hover { color: var(--ink); border-color: var(--surface-border-hover); }
+.pills button.on { color: var(--accent-light, var(--purple-light)); border-color: var(--accent, var(--purple)); background: color-mix(in srgb, var(--accent, var(--purple)) 20%, transparent); }
+@media (max-width: 760px) {
+  .toolbar .pills { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+}
+
+/* Keymap cards */
+.grid { display: flex; align-items: flex-start; gap: 22px; padding-top: 40px; padding-bottom: 72px; }
+.masonry-col { display: flex; flex-direction: column; gap: 22px; flex: 1 1 0; min-width: 0; }
+.card { position: relative; overflow: hidden; border: 1px solid var(--surface-border); border-radius: 20px; padding: 24px 22px 16px; background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 16%, transparent) 0, var(--surface) 220px); transition: border-color 200ms ease; }
+.card:hover { border-color: var(--surface-border-hover); }
+.card::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 260ms ease; background: radial-gradient(440px circle at var(--mx, 0) var(--my, 0), color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%); }
+.card:hover::before { opacity: 1; }
+.card > * { position: relative; }
+.card h2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; font-weight: 400; }
+.card h2 > span:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-family: var(--font-display); font-size: 30px; line-height: 0.96; text-transform: uppercase; }
+.card h2 code { font-size: 12px; line-height: 1.4; text-transform: none; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent-light); }
+.card h2 .cnt { font: 13px var(--font-mono); color: var(--ink-softer); }
+.card ul { list-style: none; padding: 0; }
+.card li { display: flex; align-items: baseline; gap: 10px; margin: 0 -10px; padding: 8px 10px; border-top: 1px solid var(--border); font-size: 14.5px; line-height: 1.45; cursor: pointer; }
+.card li:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.card.hidden, .card li.hidden { display: none; }
+kbd { flex-shrink: 0; font: 12.5px var(--font-mono); white-space: nowrap; color: var(--accent-light); background: var(--surface); border: 1px solid var(--surface-border); border-radius: 6px; padding: 2px 7px; }
+.mode { flex-shrink: 0; font: 11px var(--font-mono); color: var(--ink-softer); }
+.desc { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.src { flex-shrink: 0; font: 11px var(--font-mono); color: var(--ink-softer); white-space: nowrap; }
+.empty { display: none; padding-top: 56px; padding-bottom: 96px; font-size: 18px; color: var(--ink-soft); }
+.empty.show { display: block; }
+
+.toast { position: fixed; bottom: 24px; right: 24px; z-index: 60; background: var(--bg-alt); border: 1px solid var(--purple); border-left-width: 3px; border-radius: 10px; color: var(--ink); font: 13px var(--font-mono); padding: 11px 16px; opacity: 0; transform: translateY(8px); transition: opacity 200ms ease, transform 200ms ease; pointer-events: none; }
+.toast.show { opacity: 1; transform: none; }
+
+.footer { border-top: 1px solid var(--border); }
+.footer .container { padding-top: clamp(28px, 6vw, 44px); padding-bottom: clamp(28px, 6vw, 44px); display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; }
+.footer-meta { display: flex; gap: 8px 26px; flex-wrap: wrap; font: 13px/1.5 var(--font-mono); color: var(--ink-softer); }
+.footer-meta code { font-size: 1em; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav class="container nav" aria-label="Page controls">
+    <span class="wordmark"><span class="ox">:</span><span class="e8">Keymaps</span></span>
+    <div class="nav-links">
+      <a href="index.html" id="site-home">Overview</a>
+      <button id="toggle-arch" type="button" aria-controls="arch-panel" aria-expanded="true">Hide map</button>
+      <button id="theme-toggle" type="button">Light theme</button>
+      <a href="https://github.com/DarkThrone/dotfiles">GitHub</a>
+    </div>
+  </nav>
+
+  <div class="container hero-copy">
+    <div class="eyebrow">Neovim 0.12+</div>
+    <h1>Architecture &amp; keymap cheatsheet</h1>
+    <p class="lede">Read straight from the config's Lua source with Tree-sitter. Leader is <code>Space</code>. Click any row to copy its keys.</p>
+  </div>
+
+  <div class="container arch-panel" id="arch-panel">
+    <div class="arch-split">
+      <div class="arch-map">
+      <svg class="arch-svg" viewBox="0 0 780 265" aria-label="Neovim plugin and LSP architecture">
+        <path class="nv-edge" d="M125,132 L185,60"/>
+        <path class="nv-edge" d="M125,132 L185,132"/>
+        <path class="nv-edge" d="M125,132 L185,204"/>
+        <path class="nv-edge" d="M355,60 L415,60"/>
+        <path class="nv-edge" d="M355,132 L415,132"/>
+        <path class="nv-edge" d="M355,204 L415,204"/>
+        <path class="nv-edge" d="M575,60 L625,95"/>
+        <path class="nv-edge" d="M575,132 L625,132"/>
+        <path class="nv-edge" d="M575,204 L625,170"/>
+
+        <g class="nv-node active" data-nv="core" transform="translate(70,132)">
+          <rect x="-54" y="-36" width="108" height="72"/>
+          <text y="-12">init.lua</text>
+          <text class="sub" y="5">opts · remap</text>
+          <text class="sub" y="20">lazy-lock.json</text>
+        </g>
+
+        <g class="nv-node" data-nv="snacks" transform="translate(270,60)">
+          <rect x="-85" y="-26" width="170" height="52"/>
+          <text y="-6">snacks · oil · harpoon2</text>
+          <text class="sub" y="11">picker · explorer · terminal</text>
+        </g>
+
+        <g class="nv-node ok" data-nv="lsp" transform="translate(270,132)">
+          <rect x="-85" y="-26" width="170" height="52"/>
+          <text y="-6">10 LSPs + nvim-jdtls</text>
+          <text class="sub" y="11">tsc · clangd · MODULE.bazel</text>
+        </g>
+
+        <g class="nv-node violet" data-nv="treesitter" transform="translate(270,204)">
+          <rect x="-85" y="-26" width="170" height="52"/>
+          <text y="-6">treesitter main + blink</text>
+          <text class="sub" y="11">22 parsers · conform format</text>
+        </g>
+
+        <g class="nv-node" data-nv="tmux" transform="translate(495,60)">
+          <rect x="-80" y="-26" width="160" height="52"/>
+          <text y="-6">vim-tmux-navigator</text>
+          <text class="sub" y="11">&lt;C-S-h/j/k/l&gt; · OSC 52</text>
+        </g>
+
+        <g class="nv-node violet" data-nv="dap" transform="translate(495,132)">
+          <rect x="-80" y="-26" width="160" height="52"/>
+          <text y="-6">nvim-dap + neotest</text>
+          <text class="sub" y="11">JS · Go · Java · Odin lldb</text>
+        </g>
+
+        <g class="nv-node" data-nv="overseer" transform="translate(495,204)">
+          <rect x="-80" y="-26" width="160" height="52"/>
+          <text y="-6">overseer + claude-code</text>
+          <text class="sub" y="11">per-root build · trouble</text>
+        </g>
+
+        <g class="nv-node ok" data-nv="ui" transform="translate(695,132)">
+          <rect x="-68" y="-36" width="136" height="72"/>
+          <text y="-12">tokyonight</text>
+          <text class="sub" y="5">lualine + nyan</text>
+          <text class="sub" y="20">screenkey</text>
+        </g>
+      </svg>
+      </div>
+
+      <div class="arch-info" id="nv-detail" aria-live="polite"></div>
+    </div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="container">
+    <div class="toolbar-row">
+      <div class="live-count" id="live-count" aria-live="polite"></div>
+      <div class="search-wrap">
+        <input type="search" id="filter" placeholder="Filter by key, action, group or file" aria-label="Filter keymaps" autofocus>
+        <span class="slash-hint">/</span>
+      </div>
+      <div class="pills" id="mode-pills" role="group" aria-label="Filter by mode">
+        <button type="button" class="on" data-mode="all">All modes</button>
+        <button type="button" data-mode="n">Normal</button>
+        <button type="button" data-mode="v">Visual</button>
+        <button type="button" data-mode="t">Terminal</button>
+        <button type="button" data-mode="i">Insert</button>
+      </div>
+    </div>
+    <div class="pills" id="group-pills" role="group" aria-label="Filter by group"></div>
+  </div>
+</div>
+
+<main>
+  <div class="container grid">
+<section class="card" data-group="search-replace" style="--accent: var(--purple); --accent-light: var(--purple-light)"><h2><span>Search/replace <code>&lt;leader&gt;s</code></span><span class="cnt">16</span></h2><ul><li data-search="&lt;leader&gt;sb grep open buffers search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sB" title="Click to copy · lua/plugins/snacks.lua:124"><kbd>&lt;leader&gt;sB</kbd><span class="desc">Grep Open Buffers</span><span class="src">snacks.lua:124</span></li><li data-search="&lt;leader&gt;sd buffer diagnostics search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sD" title="Click to copy · lua/plugins/snacks.lua:160"><kbd>&lt;leader&gt;sD</kbd><span class="desc">Buffer Diagnostics</span><span class="src">snacks.lua:160</span></li><li data-search="&lt;leader&gt;sm man pages search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sM" title="Click to copy · lua/plugins/snacks.lua:192"><kbd>&lt;leader&gt;sM</kbd><span class="desc">Man Pages</span><span class="src">snacks.lua:192</span></li><li data-search="&lt;leader&gt;sr resume search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sR" title="Click to copy · lua/plugins/snacks.lua:207"><kbd>&lt;leader&gt;sR</kbd><span class="desc">Resume</span><span class="src">snacks.lua:207</span></li><li data-search="&lt;leader&gt;ss lsp workspace symbols search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sS" title="Click to copy · lua/plugins/snacks.lua:271"><kbd>&lt;leader&gt;sS</kbd><span class="desc">LSP Workspace Symbols</span><span class="src">snacks.lua:271</span></li><li data-search="&lt;leader&gt;sb buffer lines search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sb" title="Click to copy · lua/plugins/snacks.lua:117"><kbd>&lt;leader&gt;sb</kbd><span class="desc">Buffer Lines</span><span class="src">snacks.lua:117</span></li><li data-search="&lt;leader&gt;sd diagnostics search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sd" title="Click to copy · lua/plugins/snacks.lua:153"><kbd>&lt;leader&gt;sd</kbd><span class="desc">Diagnostics</span><span class="src">snacks.lua:153</span></li><li data-search="&lt;leader&gt;sg grep search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sg" title="Click to copy · lua/plugins/snacks.lua:131"><kbd>&lt;leader&gt;sg</kbd><span class="desc">Grep</span><span class="src">snacks.lua:131</span></li><li data-search="&lt;leader&gt;sh help pages search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sh" title="Click to copy · lua/plugins/snacks.lua:167"><kbd>&lt;leader&gt;sh</kbd><span class="desc">Help Pages</span><span class="src">snacks.lua:167</span></li><li data-search="&lt;leader&gt;sk keymaps search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sk" title="Click to copy · lua/plugins/snacks.lua:177"><kbd>&lt;leader&gt;sk</kbd><span class="desc">Keymaps</span><span class="src">snacks.lua:177</span></li><li data-search="&lt;leader&gt;sm marks search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sm" title="Click to copy · lua/plugins/snacks.lua:185"><kbd>&lt;leader&gt;sm</kbd><span class="desc">Marks</span><span class="src">snacks.lua:185</span></li><li data-search="&lt;leader&gt;sq quickfix list search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;sq" title="Click to copy · lua/plugins/snacks.lua:200"><kbd>&lt;leader&gt;sq</kbd><span class="desc">Quickfix List</span><span class="src">snacks.lua:200</span></li><li data-search="&lt;leader&gt;sr search/replace word under cursor search/replace lua/remap.lua" data-modes="n" data-lhs="&lt;leader&gt;sr" title="Click to copy · lua/remap.lua:70"><kbd>&lt;leader&gt;sr</kbd><span class="desc">Search/replace word under cursor</span><span class="src">remap.lua:70</span></li><li data-search="&lt;leader&gt;ss lsp symbols search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;ss" title="Click to copy · lua/plugins/snacks.lua:264"><kbd>&lt;leader&gt;ss</kbd><span class="desc">LSP Symbols</span><span class="src">snacks.lua:264</span></li><li data-search="&lt;leader&gt;su undo history search/replace lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;su" title="Click to copy · lua/plugins/snacks.lua:214"><kbd>&lt;leader&gt;su</kbd><span class="desc">Undo History</span><span class="src">snacks.lua:214</span></li><li data-search="&lt;leader&gt;sw visual selection or word search/replace lua/plugins/snacks.lua" data-modes="n,v,x" data-lhs="&lt;leader&gt;sw" title="Click to copy · lua/plugins/snacks.lua:138"><span class="mode">N/X</span><kbd>&lt;leader&gt;sw</kbd><span class="desc">Visual selection or word</span><span class="src">snacks.lua:138</span></li></ul></section>
+<section class="card" data-group="navigation" style="--accent: var(--teal); --accent-light: var(--teal-light)"><h2><span>Navigation</span><span class="cnt">13</span></h2><ul><li data-search="&lt;c-s-h&gt; move to pane on the left navigation lua/remap.lua" data-modes="n" data-lhs="&lt;C-S-h&gt;" title="Click to copy · lua/remap.lua:42"><kbd>&lt;C-S-h&gt;</kbd><span class="desc">Move to pane on the left</span><span class="src">remap.lua:42</span></li><li data-search="&lt;c-s-j&gt; move to pane below navigation lua/remap.lua" data-modes="n" data-lhs="&lt;C-S-j&gt;" title="Click to copy · lua/remap.lua:43"><kbd>&lt;C-S-j&gt;</kbd><span class="desc">Move to pane below</span><span class="src">remap.lua:43</span></li><li data-search="&lt;c-s-k&gt; move to pane above navigation lua/remap.lua" data-modes="n" data-lhs="&lt;C-S-k&gt;" title="Click to copy · lua/remap.lua:44"><kbd>&lt;C-S-k&gt;</kbd><span class="desc">Move to pane above</span><span class="src">remap.lua:44</span></li><li data-search="&lt;c-s-l&gt; move to pane on the right navigation lua/remap.lua" data-modes="n" data-lhs="&lt;C-S-l&gt;" title="Click to copy · lua/remap.lua:45"><kbd>&lt;C-S-l&gt;</kbd><span class="desc">Move to pane on the right</span><span class="src">remap.lua:45</span></li><li data-search="&lt;c-d&gt; half-page down, centered navigation lua/remap.lua" data-modes="n" data-lhs="&lt;C-d&gt;" title="Click to copy · lua/remap.lua:22"><kbd>&lt;C-d&gt;</kbd><span class="desc">Half-page down, centered</span><span class="src">remap.lua:22</span></li><li data-search="&lt;c-u&gt; half-page up, centered navigation lua/remap.lua" data-modes="n" data-lhs="&lt;C-u&gt;" title="Click to copy · lua/remap.lua:23"><kbd>&lt;C-u&gt;</kbd><span class="desc">Half-page up, centered</span><span class="src">remap.lua:23</span></li><li data-search="n previous search match, centered navigation lua/remap.lua" data-modes="n" data-lhs="N" title="Click to copy · lua/remap.lua:27"><kbd>N</kbd><span class="desc">Previous search match, centered</span><span class="src">remap.lua:27</span></li><li data-search="gd goto declaration navigation lua/plugins/snacks.lua" data-modes="n" data-lhs="gD" title="Click to copy · lua/plugins/snacks.lua:236"><kbd>gD</kbd><span class="desc">Goto Declaration</span><span class="src">snacks.lua:236</span></li><li data-search="gi goto implementation navigation lua/plugins/snacks.lua" data-modes="n" data-lhs="gI" title="Click to copy · lua/plugins/snacks.lua:250"><kbd>gI</kbd><span class="desc">Goto Implementation</span><span class="src">snacks.lua:250</span></li><li data-search="gd goto definition navigation lua/plugins/snacks.lua" data-modes="n" data-lhs="gd" title="Click to copy · lua/plugins/snacks.lua:229"><kbd>gd</kbd><span class="desc">Goto Definition</span><span class="src">snacks.lua:229</span></li><li data-search="grr references navigation lua/plugins/snacks.lua" data-modes="n" data-lhs="grr" title="Click to copy · lua/plugins/snacks.lua:243"><kbd>grr</kbd><span class="desc">References</span><span class="src">snacks.lua:243</span></li><li data-search="gy goto t[y]pe definition navigation lua/plugins/snacks.lua" data-modes="n" data-lhs="gy" title="Click to copy · lua/plugins/snacks.lua:257"><kbd>gy</kbd><span class="desc">Goto T[y]pe Definition</span><span class="src">snacks.lua:257</span></li><li data-search="n next search match, centered navigation lua/remap.lua" data-modes="n" data-lhs="n" title="Click to copy · lua/remap.lua:26"><kbd>n</kbd><span class="desc">Next search match, centered</span><span class="src">remap.lua:26</span></li></ul></section>
+<section class="card" data-group="harpoon" style="--accent: var(--gold); --accent-light: var(--gold-light)"><h2><span>Harpoon <code>&lt;leader&gt;a</code></span><span class="cnt">8</span></h2><ul><li data-search="&lt;c-s-n&gt; jump to next harpoon file harpoon lua/plugins/harpoon.lua" data-modes="n" data-lhs="&lt;C-S-N&gt;" title="Click to copy · lua/plugins/harpoon.lua:37"><kbd>&lt;C-S-N&gt;</kbd><span class="desc">Jump to next Harpoon file</span><span class="src">harpoon.lua:37</span></li><li data-search="&lt;c-s-p&gt; jump to previous harpoon file harpoon lua/plugins/harpoon.lua" data-modes="n" data-lhs="&lt;C-S-P&gt;" title="Click to copy · lua/plugins/harpoon.lua:34"><kbd>&lt;C-S-P&gt;</kbd><span class="desc">Jump to previous Harpoon file</span><span class="src">harpoon.lua:34</span></li><li data-search="&lt;c-e&gt; toggle harpoon quick menu harpoon lua/plugins/harpoon.lua" data-modes="n" data-lhs="&lt;C-e&gt;" title="Click to copy · lua/plugins/harpoon.lua:13"><kbd>&lt;C-e&gt;</kbd><span class="desc">Toggle Harpoon quick menu</span><span class="src">harpoon.lua:13</span></li><li data-search="&lt;leader&gt;1 jump to harpoon file 1 harpoon lua/plugins/harpoon.lua" data-modes="n" data-lhs="&lt;leader&gt;1" title="Click to copy · lua/plugins/harpoon.lua:20"><kbd>&lt;leader&gt;1</kbd><span class="desc">Jump to Harpoon file 1</span><span class="src">harpoon.lua:20</span></li><li data-search="&lt;leader&gt;2 jump to harpoon file 2 harpoon lua/plugins/harpoon.lua" data-modes="n" data-lhs="&lt;leader&gt;2" title="Click to copy · lua/plugins/harpoon.lua:23"><kbd>&lt;leader&gt;2</kbd><span class="desc">Jump to Harpoon file 2</span><span class="src">harpoon.lua:23</span></li><li data-search="&lt;leader&gt;3 jump to harpoon file 3 harpoon lua/plugins/harpoon.lua" data-modes="n" data-lhs="&lt;leader&gt;3" title="Click to copy · lua/plugins/harpoon.lua:26"><kbd>&lt;leader&gt;3</kbd><span class="desc">Jump to Harpoon file 3</span><span class="src">harpoon.lua:26</span></li><li data-search="&lt;leader&gt;4 jump to harpoon file 4 harpoon lua/plugins/harpoon.lua" data-modes="n" data-lhs="&lt;leader&gt;4" title="Click to copy · lua/plugins/harpoon.lua:29"><kbd>&lt;leader&gt;4</kbd><span class="desc">Jump to Harpoon file 4</span><span class="src">harpoon.lua:29</span></li><li data-search="&lt;leader&gt;a add file to harpoon harpoon lua/plugins/harpoon.lua" data-modes="n" data-lhs="&lt;leader&gt;a" title="Click to copy · lua/plugins/harpoon.lua:10"><kbd>&lt;leader&gt;a</kbd><span class="desc">Add file to Harpoon</span><span class="src">harpoon.lua:10</span></li></ul></section>
+<section class="card" data-group="dap" style="--accent: var(--pink); --accent-light: var(--pink-light)"><h2><span>DAP <code>&lt;leader&gt;D</code></span><span class="cnt">7</span></h2><ul><li data-search="&lt;leader&gt;db toggle breakpoint dap lua/plugins/dap.lua" data-modes="n" data-lhs="&lt;leader&gt;DB" title="Click to copy · lua/plugins/dap.lua:102"><kbd>&lt;leader&gt;DB</kbd><span class="desc">Toggle breakpoint</span><span class="src">dap.lua:102</span></li><li data-search="&lt;leader&gt;do step out dap lua/plugins/dap.lua" data-modes="n" data-lhs="&lt;leader&gt;DO" title="Click to copy · lua/plugins/dap.lua:114"><kbd>&lt;leader&gt;DO</kbd><span class="desc">Step out</span><span class="src">dap.lua:114</span></li><li data-search="&lt;leader&gt;dc start/continue debugging dap lua/plugins/dap.lua" data-modes="n" data-lhs="&lt;leader&gt;Dc" title="Click to copy · lua/plugins/dap.lua:99"><kbd>&lt;leader&gt;Dc</kbd><span class="desc">Start/continue debugging</span><span class="src">dap.lua:99</span></li><li data-search="&lt;leader&gt;di step into dap lua/plugins/dap.lua" data-modes="n" data-lhs="&lt;leader&gt;Di" title="Click to copy · lua/plugins/dap.lua:111"><kbd>&lt;leader&gt;Di</kbd><span class="desc">Step into</span><span class="src">dap.lua:111</span></li><li data-search="&lt;leader&gt;do step over dap lua/plugins/dap.lua" data-modes="n" data-lhs="&lt;leader&gt;Do" title="Click to copy · lua/plugins/dap.lua:108"><kbd>&lt;leader&gt;Do</kbd><span class="desc">Step over</span><span class="src">dap.lua:108</span></li><li data-search="&lt;leader&gt;dr open debug repl dap lua/plugins/dap.lua" data-modes="n" data-lhs="&lt;leader&gt;Dr" title="Click to copy · lua/plugins/dap.lua:105"><kbd>&lt;leader&gt;Dr</kbd><span class="desc">Open debug REPL</span><span class="src">dap.lua:105</span></li><li data-search="&lt;leader&gt;du toggle debug ui dap lua/plugins/dap.lua" data-modes="n" data-lhs="&lt;leader&gt;Du" title="Click to copy · lua/plugins/dap.lua:117"><kbd>&lt;leader&gt;Du</kbd><span class="desc">Toggle debug UI</span><span class="src">dap.lua:117</span></li></ul></section>
+<section class="card" data-group="file" style="--accent: var(--purple); --accent-light: var(--purple-light)"><h2><span>File <code>&lt;leader&gt;f</code></span><span class="cnt">7</span></h2><ul><li data-search="&lt;leader&gt;fb buffers file lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;fb" title="Click to copy · lua/plugins/snacks.lua:66"><kbd>&lt;leader&gt;fb</kbd><span class="desc">Buffers</span><span class="src">snacks.lua:66</span></li><li data-search="&lt;leader&gt;fc find config file file lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;fc" title="Click to copy · lua/plugins/snacks.lua:73"><kbd>&lt;leader&gt;fc</kbd><span class="desc">Find Config File</span><span class="src">snacks.lua:73</span></li><li data-search="&lt;leader&gt;ff find files file lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;ff" title="Click to copy · lua/plugins/snacks.lua:80"><kbd>&lt;leader&gt;ff</kbd><span class="desc">Find Files</span><span class="src">snacks.lua:80</span></li><li data-search="&lt;leader&gt;fg find git files file lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;fg" title="Click to copy · lua/plugins/snacks.lua:87"><kbd>&lt;leader&gt;fg</kbd><span class="desc">Find Git Files</span><span class="src">snacks.lua:87</span></li><li data-search="&lt;leader&gt;fp projects file lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;fp" title="Click to copy · lua/plugins/snacks.lua:94"><kbd>&lt;leader&gt;fp</kbd><span class="desc">Projects</span><span class="src">snacks.lua:94</span></li><li data-search="&lt;leader&gt;fr recent file lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;fr" title="Click to copy · lua/plugins/snacks.lua:101"><kbd>&lt;leader&gt;fr</kbd><span class="desc">Recent</span><span class="src">snacks.lua:101</span></li><li data-search="&lt;leader&gt;fs save file file lua/remap.lua" data-modes="n" data-lhs="&lt;leader&gt;fs" title="Click to copy · lua/remap.lua:36"><kbd>&lt;leader&gt;fs</kbd><span class="desc">Save file</span><span class="src">remap.lua:36</span></li></ul></section>
+<section class="card" data-group="java" style="--accent: var(--teal); --accent-light: var(--teal-light)"><h2><span>Java <code>&lt;leader&gt;j</code></span><span class="cnt">6</span></h2><ul><li data-search="&lt;leader&gt;jt test class java lua/plugins/lsp/java.lua" data-modes="n" data-lhs="&lt;leader&gt;jT" title="Click to copy · lua/plugins/lsp/java.lua:45"><kbd>&lt;leader&gt;jT</kbd><span class="desc">Test class</span><span class="src">lsp/java.lua:45</span></li><li data-search="&lt;leader&gt;jc extract constant java lua/plugins/lsp/java.lua" data-modes="n" data-lhs="&lt;leader&gt;jc" title="Click to copy · lua/plugins/lsp/java.lua:43"><kbd>&lt;leader&gt;jc</kbd><span class="desc">Extract constant</span><span class="src">lsp/java.lua:43</span></li><li data-search="&lt;leader&gt;jm extract method java lua/plugins/lsp/java.lua" data-modes="n" data-lhs="&lt;leader&gt;jm" title="Click to copy · lua/plugins/lsp/java.lua:42"><kbd>&lt;leader&gt;jm</kbd><span class="desc">Extract method</span><span class="src">lsp/java.lua:42</span></li><li data-search="&lt;leader&gt;jo organize imports java lua/plugins/lsp/java.lua" data-modes="n" data-lhs="&lt;leader&gt;jo" title="Click to copy · lua/plugins/lsp/java.lua:40"><kbd>&lt;leader&gt;jo</kbd><span class="desc">Organize imports</span><span class="src">lsp/java.lua:40</span></li><li data-search="&lt;leader&gt;jt test nearest method java lua/plugins/lsp/java.lua" data-modes="n" data-lhs="&lt;leader&gt;jt" title="Click to copy · lua/plugins/lsp/java.lua:44"><kbd>&lt;leader&gt;jt</kbd><span class="desc">Test nearest method</span><span class="src">lsp/java.lua:44</span></li><li data-search="&lt;leader&gt;jv extract variable java lua/plugins/lsp/java.lua" data-modes="n" data-lhs="&lt;leader&gt;jv" title="Click to copy · lua/plugins/lsp/java.lua:41"><kbd>&lt;leader&gt;jv</kbd><span class="desc">Extract variable</span><span class="src">lsp/java.lua:41</span></li></ul></section>
+<section class="card" data-group="code-actions" style="--accent: var(--gold); --accent-light: var(--gold-light)"><h2><span>Code actions <code>&lt;leader&gt;c</code></span><span class="cnt">5</span></h2><ul><li data-search="&lt;leader&gt;ca run code action code actions lua/plugins/lsp/lsp.lua" data-modes="n" data-lhs="&lt;leader&gt;ca" title="Click to copy · lua/plugins/lsp/lsp.lua:196"><kbd>&lt;leader&gt;ca</kbd><span class="desc">Run code action</span><span class="src">lsp/lsp.lua:196</span></li><li data-search="&lt;leader&gt;cl lsp definitions / references / ... (trouble) code actions lua/plugins/trouble.lua" data-modes="n" data-lhs="&lt;leader&gt;cl" title="Click to copy · lua/plugins/trouble.lua:21"><kbd>&lt;leader&gt;cl</kbd><span class="desc">LSP Definitions / references / ... (Trouble)</span><span class="src">trouble.lua:21</span></li><li data-search="&lt;leader&gt;cpa copy absolute file path to clipboard code actions lua/remap.lua" data-modes="n,v" data-lhs="&lt;leader&gt;cpa" title="Click to copy · lua/remap.lua:63"><span class="mode">N/V</span><kbd>&lt;leader&gt;cpa</kbd><span class="desc">Copy absolute file path to clipboard</span><span class="src">remap.lua:63</span></li><li data-search="&lt;leader&gt;cpr copy relative file path to clipboard code actions lua/remap.lua" data-modes="n,v" data-lhs="&lt;leader&gt;cpr" title="Click to copy · lua/remap.lua:57"><span class="mode">N/V</span><kbd>&lt;leader&gt;cpr</kbd><span class="desc">Copy relative file path to clipboard</span><span class="src">remap.lua:57</span></li><li data-search="&lt;leader&gt;cs symbols (trouble) code actions lua/plugins/trouble.lua" data-modes="n" data-lhs="&lt;leader&gt;cs" title="Click to copy · lua/plugins/trouble.lua:16"><kbd>&lt;leader&gt;cs</kbd><span class="desc">Symbols (Trouble)</span><span class="src">trouble.lua:16</span></li></ul></section>
+<section class="card" data-group="trouble" style="--accent: var(--pink); --accent-light: var(--pink-light)"><h2><span>Trouble <code>&lt;leader&gt;x</code></span><span class="cnt">4</span></h2><ul><li data-search="&lt;leader&gt;xl location list (trouble) trouble lua/plugins/trouble.lua" data-modes="n" data-lhs="&lt;leader&gt;xL" title="Click to copy · lua/plugins/trouble.lua:26"><kbd>&lt;leader&gt;xL</kbd><span class="desc">Location List (Trouble)</span><span class="src">trouble.lua:26</span></li><li data-search="&lt;leader&gt;xq quickfix list (trouble) trouble lua/plugins/trouble.lua" data-modes="n" data-lhs="&lt;leader&gt;xQ" title="Click to copy · lua/plugins/trouble.lua:31"><kbd>&lt;leader&gt;xQ</kbd><span class="desc">Quickfix List (Trouble)</span><span class="src">trouble.lua:31</span></li><li data-search="&lt;leader&gt;xx buffer diagnostics (trouble) trouble lua/plugins/trouble.lua" data-modes="n" data-lhs="&lt;leader&gt;xX" title="Click to copy · lua/plugins/trouble.lua:11"><kbd>&lt;leader&gt;xX</kbd><span class="desc">Buffer Diagnostics (Trouble)</span><span class="src">trouble.lua:11</span></li><li data-search="&lt;leader&gt;xx diagnostics (trouble) trouble lua/plugins/trouble.lua" data-modes="n" data-lhs="&lt;leader&gt;xx" title="Click to copy · lua/plugins/trouble.lua:6"><kbd>&lt;leader&gt;xx</kbd><span class="desc">Diagnostics (Trouble)</span><span class="src">trouble.lua:6</span></li></ul></section>
+<section class="card" data-group="build" style="--accent: var(--purple); --accent-light: var(--purple-light)"><h2><span>Build <code>&lt;leader&gt;B</code></span><span class="cnt">3</span></h2><ul><li data-search="&lt;leader&gt;bb detect and run build build lua/plugins/overseer.lua" data-modes="n" data-lhs="&lt;leader&gt;Bb" title="Click to copy · lua/plugins/overseer.lua:104"><kbd>&lt;leader&gt;Bb</kbd><span class="desc">Detect and run build</span><span class="src">overseer.lua:104</span></li><li data-search="&lt;leader&gt;bl toggle task list build lua/plugins/overseer.lua" data-modes="n" data-lhs="&lt;leader&gt;Bl" title="Click to copy · lua/plugins/overseer.lua:106"><kbd>&lt;leader&gt;Bl</kbd><span class="desc">Toggle task list</span><span class="src">overseer.lua:106</span></li><li data-search="&lt;leader&gt;bo open last build output build lua/plugins/overseer.lua" data-modes="n" data-lhs="&lt;leader&gt;Bo" title="Click to copy · lua/plugins/overseer.lua:105"><kbd>&lt;leader&gt;Bo</kbd><span class="desc">Open last build output</span><span class="src">overseer.lua:105</span></li></ul></section>
+<section class="card" data-group="windows" style="--accent: var(--teal); --accent-light: var(--teal-light)"><h2><span>Windows <code>&lt;leader&gt;w</code></span><span class="cnt">3</span></h2><ul><li data-search="&lt;leader&gt;wh split window horizontally windows lua/remap.lua" data-modes="n" data-lhs="&lt;leader&gt;wh" title="Click to copy · lua/remap.lua:5"><kbd>&lt;leader&gt;wh</kbd><span class="desc">Split window horizontally</span><span class="src">remap.lua:5</span></li><li data-search="&lt;leader&gt;wv split window vertically windows lua/remap.lua" data-modes="n" data-lhs="&lt;leader&gt;wv" title="Click to copy · lua/remap.lua:4"><kbd>&lt;leader&gt;wv</kbd><span class="desc">Split window vertically</span><span class="src">remap.lua:4</span></li><li data-search="&lt;leader&gt;ww cycle to next window windows lua/remap.lua" data-modes="n" data-lhs="&lt;leader&gt;ww" title="Click to copy · lua/remap.lua:9"><kbd>&lt;leader&gt;ww</kbd><span class="desc">Cycle to next window</span><span class="src">remap.lua:9</span></li></ul></section>
+<section class="card" data-group="yank" style="--accent: var(--gold); --accent-light: var(--gold-light)"><h2><span>Yank <code>&lt;leader&gt;Y/y</code></span><span class="cnt">2</span></h2><ul><li data-search="&lt;leader&gt;y yank line to system clipboard yank lua/remap.lua" data-modes="n" data-lhs="&lt;leader&gt;Y" title="Click to copy · lua/remap.lua:34"><kbd>&lt;leader&gt;Y</kbd><span class="desc">Yank line to system clipboard</span><span class="src">remap.lua:34</span></li><li data-search="&lt;leader&gt;y yank to system clipboard yank lua/remap.lua" data-modes="n,v" data-lhs="&lt;leader&gt;y" title="Click to copy · lua/remap.lua:33"><span class="mode">N/V</span><kbd>&lt;leader&gt;y</kbd><span class="desc">Yank to system clipboard</span><span class="src">remap.lua:33</span></li></ul></section>
+<section class="card" data-group="buffer" style="--accent: var(--pink); --accent-light: var(--pink-light)"><h2><span>Buffer <code>&lt;leader&gt;b</code></span><span class="cnt">1</span></h2><ul><li data-search="&lt;leader&gt;bk delete buffer buffer lua/remap.lua" data-modes="n" data-lhs="&lt;leader&gt;bk" title="Click to copy · lua/remap.lua:7"><kbd>&lt;leader&gt;bk</kbd><span class="desc">Delete buffer</span><span class="src">remap.lua:7</span></li></ul></section>
+<section class="card" data-group="lsp-goto-hover" style="--accent: var(--purple); --accent-light: var(--purple-light)"><h2><span>LSP: goto/hover <code>&lt;leader&gt;g</code></span><span class="cnt">1</span></h2><ul><li data-search="&lt;leader&gt;gh switch clangd source/header lsp: goto/hover lua/plugins/lsp/lsp.lua" data-modes="n" data-lhs="&lt;leader&gt;gh" title="Click to copy · lua/plugins/lsp/lsp.lua:201"><kbd>&lt;leader&gt;gh</kbd><span class="desc">Switch clangd source/header</span><span class="src">lsp/lsp.lua:201</span></li></ul></section>
+<section class="card" data-group="ui" style="--accent: var(--teal); --accent-light: var(--teal-light)"><h2><span>UI <code>&lt;leader&gt;u</code></span><span class="cnt">1</span></h2><ul><li data-search="&lt;leader&gt;uc colorschemes ui lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;uC" title="Click to copy · lua/plugins/snacks.lua:221"><kbd>&lt;leader&gt;uC</kbd><span class="desc">Colorschemes</span><span class="src">snacks.lua:221</span></li></ul></section>
+<section class="card" data-group="other" style="--accent: var(--gold); --accent-light: var(--gold-light)"><h2><span>Other</span><span class="cnt">25</span></h2><ul><li data-search="- open oil in the parent directory other lua/plugins/oil.lua" data-modes="n" data-lhs="-" title="Click to copy · lua/plugins/oil.lua:15"><kbd>-</kbd><span class="desc">Open oil in the parent directory</span><span class="src">oil.lua:15</span></li><li data-search="&lt; unindent selection (keep selection) other lua/remap.lua" data-modes="v" data-lhs="&lt;" title="Click to copy · lua/remap.lua:19"><span class="mode">V</span><kbd>&lt;</kbd><span class="desc">Unindent selection (keep selection)</span><span class="src">remap.lua:19</span></li><li data-search="&lt;c-s-h&gt; move to pane on the left other lua/remap.lua" data-modes="t" data-lhs="&lt;C-S-h&gt;" title="Click to copy · lua/remap.lua:51"><span class="mode">T</span><kbd>&lt;C-S-h&gt;</kbd><span class="desc">Move to pane on the left</span><span class="src">remap.lua:51</span></li><li data-search="&lt;c-s-j&gt; move to pane below other lua/remap.lua" data-modes="t" data-lhs="&lt;C-S-j&gt;" title="Click to copy · lua/remap.lua:52"><span class="mode">T</span><kbd>&lt;C-S-j&gt;</kbd><span class="desc">Move to pane below</span><span class="src">remap.lua:52</span></li><li data-search="&lt;c-s-k&gt; move to pane above other lua/remap.lua" data-modes="t" data-lhs="&lt;C-S-k&gt;" title="Click to copy · lua/remap.lua:53"><span class="mode">T</span><kbd>&lt;C-S-k&gt;</kbd><span class="desc">Move to pane above</span><span class="src">remap.lua:53</span></li><li data-search="&lt;c-s-l&gt; move to pane on the right other lua/remap.lua" data-modes="t" data-lhs="&lt;C-S-l&gt;" title="Click to copy · lua/remap.lua:54"><span class="mode">T</span><kbd>&lt;C-S-l&gt;</kbd><span class="desc">Move to pane on the right</span><span class="src">remap.lua:54</span></li><li data-search="&lt;c-y&gt;, expand emmet abbreviation other lua/plugins/lsp/lsp.lua" data-modes="i,n" data-lhs="&lt;C-y&gt;," title="Click to copy · lua/plugins/lsp/lsp.lua:215"><span class="mode">I/N</span><kbd>&lt;C-y&gt;,</kbd><span class="desc">Expand Emmet abbreviation</span><span class="src">lsp/lsp.lua:215</span></li><li data-search="&lt;c-/&gt; toggle bottom terminal other lua/plugins/terminal.lua" data-modes="n,t" data-lhs="&lt;c-/&gt;" title="Click to copy · lua/plugins/terminal.lua:16"><span class="mode">N/T</span><kbd>&lt;c-/&gt;</kbd><span class="desc">Toggle bottom terminal</span><span class="src">terminal.lua:16</span></li><li data-search="&lt;c-`&gt; toggle floating terminal other lua/plugins/terminal.lua" data-modes="n,t" data-lhs="&lt;c-`&gt;" title="Click to copy · lua/plugins/terminal.lua:18"><span class="mode">N/T</span><kbd>&lt;c-`&gt;</kbd><span class="desc">Toggle floating terminal</span><span class="src">terminal.lua:18</span></li><li data-search="&lt;leader&gt;, buffers other lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;," title="Click to copy · lua/plugins/snacks.lua:30"><kbd>&lt;leader&gt;,</kbd><span class="desc">Buffers</span><span class="src">snacks.lua:30</span></li><li data-search="&lt;leader&gt;- open oil in a floating window other lua/plugins/oil.lua" data-modes="n" data-lhs="&lt;leader&gt;-" title="Click to copy · lua/plugins/oil.lua:16"><kbd>&lt;leader&gt;-</kbd><span class="desc">Open oil in a floating window</span><span class="src">oil.lua:16</span></li><li data-search="&lt;leader&gt;/ grep other lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;/" title="Click to copy · lua/plugins/snacks.lua:37"><kbd>&lt;leader&gt;/</kbd><span class="desc">Grep</span><span class="src">snacks.lua:37</span></li><li data-search="&lt;leader&gt;: command history other lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;:" title="Click to copy · lua/plugins/snacks.lua:44"><kbd>&lt;leader&gt;:</kbd><span class="desc">Command History</span><span class="src">snacks.lua:44</span></li><li data-search="&lt;leader&gt;&lt;space&gt; smart find files other lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;&lt;space&gt;" title="Click to copy · lua/plugins/snacks.lua:23"><kbd>&lt;leader&gt;&lt;space&gt;</kbd><span class="desc">Smart Find Files</span><span class="src">snacks.lua:23</span></li><li data-search="&lt;leader&gt;= format buffer other lua/plugins/conform.lua" data-modes="n" data-lhs="&lt;leader&gt;=" title="Click to copy · lua/plugins/conform.lua:6"><kbd>&lt;leader&gt;=</kbd><span class="desc">Format buffer</span><span class="src">conform.lua:6</span></li><li data-search="&lt;leader&gt;d show line diagnostics other lua/plugins/lsp/lsp.lua" data-modes="n" data-lhs="&lt;leader&gt;d" title="Click to copy · lua/plugins/lsp/lsp.lua:180"><kbd>&lt;leader&gt;d</kbd><span class="desc">Show line diagnostics</span><span class="src">lsp/lsp.lua:180</span></li><li data-search="&lt;leader&gt;e file explorer other lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;e" title="Click to copy · lua/plugins/snacks.lua:58"><kbd>&lt;leader&gt;e</kbd><span class="desc">File Explorer</span><span class="src">snacks.lua:58</span></li><li data-search="&lt;leader&gt;n notification history other lua/plugins/snacks.lua" data-modes="n" data-lhs="&lt;leader&gt;n" title="Click to copy · lua/plugins/snacks.lua:51"><kbd>&lt;leader&gt;n</kbd><span class="desc">Notification History</span><span class="src">snacks.lua:51</span></li><li data-search="&lt;leader&gt;rs restart lsp other lua/plugins/lsp/lsp.lua" data-modes="n" data-lhs="&lt;leader&gt;rs" title="Click to copy · lua/plugins/lsp/lsp.lua:186"><kbd>&lt;leader&gt;rs</kbd><span class="desc">Restart LSP</span><span class="src">lsp/lsp.lua:186</span></li><li data-search="&gt; indent selection (keep selection) other lua/remap.lua" data-modes="v" data-lhs="&gt;" title="Click to copy · lua/remap.lua:18"><span class="mode">V</span><kbd>&gt;</kbd><span class="desc">Indent selection (keep selection)</span><span class="src">remap.lua:18</span></li><li data-search="j move selection down other lua/remap.lua" data-modes="v" data-lhs="J" title="Click to copy · lua/remap.lua:14"><span class="mode">V</span><kbd>J</kbd><span class="desc">Move selection down</span><span class="src">remap.lua:14</span></li><li data-search="k show documentation for what is under cursor other lua/plugins/lsp/lsp.lua" data-modes="n" data-lhs="K" title="Click to copy · lua/plugins/lsp/lsp.lua:183"><kbd>K</kbd><span class="desc">Show documentation for what is under cursor</span><span class="src">lsp/lsp.lua:183</span></li><li data-search="k move selection up other lua/remap.lua" data-modes="v" data-lhs="K" title="Click to copy · lua/remap.lua:15"><span class="mode">V</span><kbd>K</kbd><span class="desc">Move selection up</span><span class="src">remap.lua:15</span></li><li data-search="p paste over selection without overwriting register other lua/remap.lua" data-modes="v,x" data-lhs="p" title="Click to copy · lua/remap.lua:30"><span class="mode">X</span><kbd>p</kbd><span class="desc">Paste over selection without overwriting register</span><span class="src">remap.lua:30</span></li><li data-search="x delete character without yanking other lua/remap.lua" data-modes="n" data-lhs="x" title="Click to copy · lua/remap.lua:35"><kbd>x</kbd><span class="desc">Delete character without yanking</span><span class="src">remap.lua:35</span></li></ul></section>  </div>
+  <p class="container empty" id="empty">No keymaps match. Press <code>Esc</code> in the filter box to clear it, or pick another mode or group.</p>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <span class="wordmark"><span class="ox">:</span><span class="e8">Keymaps</span></span>
+    <div class="footer-meta">
+      <span>Generated 2027-01-01 03:30</span>
+      <span>102 keymaps in 29 files</span>
+      <span>Rebuild with <code>:GenerateKeymapDoc</code></span>
+    </div>
+  </div>
+</footer>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  // The overview page only exists on the published site, not beside the
+  // file :GenerateKeymapDoc writes.
+  if (location.protocol === 'file:') document.getElementById('site-home').remove();
+
+  // Dark is the default; light is opt-in and remembered
+  var root = document.documentElement;
+  var themeToggle = document.getElementById('theme-toggle');
+  function setTheme(theme) {
+    root.setAttribute('data-theme', theme);
+    themeToggle.textContent = theme === 'light' ? 'Dark theme' : 'Light theme';
+  }
+  setTheme(localStorage.getItem('nvim-keymaps-theme') === 'light' ? 'light' : 'dark');
+  themeToggle.addEventListener('click', function () {
+    var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    localStorage.setItem('nvim-keymaps-theme', next);
+  });
+
+  // Architecture toggle & interactive node details
+  var archPanel = document.getElementById('arch-panel');
+  var toggleArch = document.getElementById('toggle-arch');
+  toggleArch.addEventListener('click', function () {
+    archPanel.hidden = !archPanel.hidden;
+    toggleArch.textContent = archPanel.hidden ? 'Show map' : 'Hide map';
+    toggleArch.setAttribute('aria-expanded', String(!archPanel.hidden));
+  });
+
+  var nvData = {
+    core: {
+      title: 'Core Options, Remaps & Lock Discipline',
+      bullets: [
+        'Space is <leader>; visual p maps to "_dP so pasting over text preserves your yank register.',
+        'Plugins pinned in lazy-lock.json: run nvim --headless "+Lazy! restore" +qa after git pull (never :Lazy sync).',
+        'Headless Linux over SSH automatically enables OSC 52 clipboard integration through tmux.'
+      ]
+    },
+    snacks: {
+      title: 'snacks.nvim · oil.nvim · Harpoon 2',
+      bullets: [
+        'Snacks powers smart file/grep/LSP pickers (<leader><space>, <leader>ff, <leader>sg) and floating/bottom terminals (<C-/>, <C-`>).',
+        'oil.nvim edits directories like buffers (- for parent dir, <leader>- for float).',
+        'Harpoon 2 pins 4 hot files on <leader>1..4 (<leader>a adds, <C-e> menu).'
+      ]
+    },
+    lsp: {
+      title: '10 Native LSPs + Bazel nvim-jdtls',
+      bullets: [
+        'Enables tsc (TypeScript 7 native, preferring the workspace node_modules/.bin), denols, lua_ls, gopls, rust_analyzer, bashls, emmet_ls (<C-y>,), ols, autotools_ls.',
+        'clangd runs from PATH with background indexing and clang-tidy, rooted at compile_commands.json or .clangd.',
+        'nvim-jdtls roots at MODULE.bazel (one server per Bazel workspace, 8g heap via $JDTLS_XMX, <leader>j* refactor & test keys).'
+      ]
+    },
+    treesitter: {
+      title: 'Treesitter main · blink.cmp · conform.nvim',
+      bullets: [
+        'nvim-treesitter main branch compiles 22 parsers (including starlark & odin) using Homebrew tree-sitter-cli >= 0.26.1.',
+        'blink.cmp uses Rust fuzzy matching + inline CSS swatch icons via nvim-highlight-colors.',
+        'conform.nvim formats on save (<leader>= manual): stylua, prettier, rustfmt, gofumpt/goimports, odinfmt.'
+      ]
+    },
+    tmux: {
+      title: 'Unified Neovim + tmux Split Movement',
+      bullets: [
+        '<C-S-h/j/k/l> moves across Neovim splits, embedded terminal buffers, and surrounding tmux panes.',
+        'Plain <C-l> stays untouched for clearing the shell and clearing Neovim 0.13 multicursors.'
+      ]
+    },
+    dap: {
+      title: 'nvim-dap & neotest Suite',
+      bullets: [
+        '<leader>D* drives DAP across JS/TS (pwa-node), Go (delve), Java (java-debug bundle), and Odin (lldb-dap + dap/odin_lldb.py).',
+        'neotest configures Go, Rust, Vitest, Jest, Playwright, Deno, and Node test runner adapters.'
+      ]
+    },
+    overseer: {
+      title: 'overseer.nvim · trouble.nvim · claude-code',
+      bullets: [
+        '<leader>Bb detects Makefile, Cargo.toml, go.mod, or pnpm/yarn/npm lockfiles upward and runs one build task per project root with Rust/TSC quickfix parsers.',
+        '<leader>x* opens Trouble diagnostics, symbols, and LSP reference drawers.'
+      ]
+    },
+    ui: {
+      title: 'Tokyo Night · lualine + nyan · screenkey',
+      bullets: [
+        'Tokyo Night theme paired with lualine and DarkThrone/nyan.nvim (Kitty graphics enabled for Ghostty).',
+        'screenkey.nvim groups live keystrokes when pairing or recording demos.'
+      ]
+    }
+  };
+
+  function selectNv(key) {
+    var d = nvData[key];
+    if (!d) return;
+    document.querySelectorAll('.nv-node').forEach(function (n) {
+      n.classList.toggle('active', n.getAttribute('data-nv') === key);
+    });
+    var box = document.getElementById('nv-detail');
+    box.innerHTML = '';
+    var h = document.createElement('h3');
+    h.textContent = d.title;
+    var ul = document.createElement('ul');
+    d.bullets.forEach(function (b) {
+      var li = document.createElement('li');
+      li.textContent = b;
+      ul.appendChild(li);
+    });
+    box.appendChild(h);
+    box.appendChild(ul);
+  }
+  document.querySelectorAll('.nv-node').forEach(function (n) {
+    n.addEventListener('click', function () { selectNv(n.getAttribute('data-nv')); });
+  });
+  selectNv('core');
+
+  // Keep original card order before masonry shuffles DOM nodes
+  var MIN_COL_WIDTH = 300;
+  var COL_GAP = 22;
+  var allCards = Array.prototype.slice.call(document.querySelectorAll('.grid .card'));
+  var totalItems = document.querySelectorAll('.grid .card li').length;
+
+  // Build namespace quick-filter pills
+  var groupPills = document.getElementById('group-pills');
+  var activeGroup = 'all';
+  var activeMode = 'all';
+
+  function makeGroupBtn(slug, label, accentStyle) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.setAttribute('data-g', slug);
+    if (accentStyle) b.setAttribute('style', accentStyle);
+    if (slug === 'all') b.classList.add('on');
+    b.addEventListener('click', function () {
+      activeGroup = (activeGroup === slug && slug !== 'all') ? 'all' : slug;
+      Array.prototype.forEach.call(groupPills.querySelectorAll('button'), function (x) {
+        x.classList.toggle('on', x.getAttribute('data-g') === activeGroup);
+      });
+      applyFilters();
+    });
+    groupPills.appendChild(b);
+  }
+  makeGroupBtn('all', 'All groups');
+  allCards.forEach(function (card) {
+    var slug = card.getAttribute('data-group');
+    var titleSpan = card.querySelector('h2 span');
+    makeGroupBtn(slug, titleSpan ? titleSpan.textContent.trim() : slug, card.getAttribute('style'));
+  });
+
+  function gridContentWidth(grid) {
+    var cs = getComputedStyle(grid);
+    return grid.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  }
+
+  function layoutMasonry() {
+    var grid = document.querySelector('.grid');
+    var columnCount = Math.max(1, Math.floor((gridContentWidth(grid) + COL_GAP) / (MIN_COL_WIDTH + COL_GAP)));
+    grid.innerHTML = '';
+    var columns = [];
+    for (var i = 0; i < columnCount; i++) {
+      var col = document.createElement('div');
+      col.className = 'masonry-col';
+      grid.appendChild(col);
+      columns.push(col);
+    }
+    allCards.forEach(function (card) {
+      if (card.classList.contains('hidden')) return;
+      var shortest = columns[0];
+      for (var i = 1; i < columns.length; i++) {
+        if (columns[i].offsetHeight < shortest.offsetHeight) {
+          shortest = columns[i];
+        }
+      }
+      shortest.appendChild(card);
+    });
+  }
+
+  function applyFilters() {
+    var q = document.getElementById('filter').value.trim().toLowerCase();
+    var shown = 0;
+    allCards.forEach(function (card) {
+      var groupMatch = activeGroup === 'all' || card.getAttribute('data-group') === activeGroup;
+      var visibleInCard = 0;
+      Array.prototype.forEach.call(card.querySelectorAll('li'), function (li) {
+        var textMatch = !q || li.dataset.search.indexOf(q) !== -1;
+        var modes = (li.getAttribute('data-modes') || 'n').split(',');
+        var modeMatch = activeMode === 'all' || modes.indexOf(activeMode) !== -1;
+        var ok = groupMatch && textMatch && modeMatch;
+        li.classList.toggle('hidden', !ok);
+        if (ok) { visibleInCard++; shown++; }
+      });
+      var cnt = card.querySelector('.cnt');
+      if (cnt) cnt.textContent = String(visibleInCard);
+      card.classList.toggle('hidden', visibleInCard === 0);
+    });
+    document.getElementById('live-count').textContent = (shown === totalItems ? shown : shown + ' of ' + totalItems) + ' keymaps';
+    document.getElementById('empty').classList.toggle('show', shown === 0);
+    layoutMasonry();
+  }
+
+  document.getElementById('filter').addEventListener('input', applyFilters);
+  Array.prototype.forEach.call(document.querySelectorAll('#mode-pills button'), function (btn) {
+    btn.addEventListener('click', function () {
+      activeMode = btn.getAttribute('data-mode');
+      Array.prototype.forEach.call(document.querySelectorAll('#mode-pills button'), function (x) {
+        x.classList.toggle('on', x === btn);
+      });
+      applyFilters();
+    });
+  });
+
+  // Keyboard shortcuts: '/' focuses filter, Escape clears it
+  document.addEventListener('keydown', function (e) {
+    var input = document.getElementById('filter');
+    if (e.key === '/' && document.activeElement !== input) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    } else if (e.key === 'Escape' && document.activeElement === input) {
+      input.value = '';
+      applyFilters();
+      input.blur();
+    }
+  });
+
+  // Click any keymap row to copy its keychord
+  var toastTimer;
+  document.querySelector('.grid').addEventListener('click', function (e) {
+    var li = e.target.closest('li[data-lhs]');
+    if (!li || !navigator.clipboard) return;
+    var lhs = li.getAttribute('data-lhs');
+    navigator.clipboard.writeText(lhs).then(function () {
+      var t = document.getElementById('toast');
+      t.textContent = 'Copied ' + lhs;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1300);
+    });
+  });
+
+  var resizeTimer;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layoutMasonry, 150);
+  });
+
+  // Card glow follows the pointer
+  allCards.forEach(function (card) {
+    card.addEventListener('mousemove', function (e) {
+      var box = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - box.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - box.top) + 'px');
+    });
+  });
+
+  applyFilters();
+  // Card heights change once the web fonts arrive
+  if (document.fonts) document.fonts.ready.then(layoutMasonry);
+})();
+</script>
+</body>
+</html>

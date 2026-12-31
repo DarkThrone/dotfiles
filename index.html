@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DarkThrone's dotfiles</title>
+<meta name="description" content="A Mac setup built around Neovim, tmux and zsh, with one chord to move between every pane.">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Hanken+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Design tokens follow the 0xE8 website (templates/base.html). */
+:root {
+  --font-display: 'Bebas Neue', 'Arial Narrow', Impact, sans-serif;
+  --font-body: 'Canva Sans', 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --bg: #0A0A0A;
+  --bg-alt: #161318;
+  --hero-grad: radial-gradient(120% 120% at 12% 8%, #2A1656 0%, #160B30 38%, #0A0A0A 78%);
+  --ink: #FFFFFF;
+  --ink-soft: rgba(255,255,255,0.66);
+  --ink-softer: rgba(255,255,255,0.55);
+  --border: rgba(255,255,255,0.12);
+  --surface: rgba(255,255,255,0.03);
+  --surface-border: rgba(255,255,255,0.14);
+  --surface-border-hover: rgba(255,255,255,0.26);
+
+  --purple: #A24BF5;
+  --purple-light: #C49BFF;
+  --teal: #00C9A7;
+  --teal-light: #2BE8C4;
+  --gold: #F5D060;
+  --gold-light: #F5D060;
+  --pink: #E8256E;
+  --pink-light: #FF6F9C;
+  color-scheme: dark;
+}
+/* The git band keeps the paper palette in both themes. */
+:root[data-theme="light"], .paper {
+  --bg: #FFFFFF;
+  --bg-alt: #F7F4FB;
+  --hero-grad: radial-gradient(120% 120% at 12% 8%, #E6D9FF 0%, #F5EFFF 38%, #FFFFFF 78%);
+  --ink: #0A0A0A;
+  --ink-soft: #5B5663;
+  --ink-softer: #6B6673;
+  --border: rgba(10,10,10,0.1);
+  --surface: rgba(10,10,10,0.02);
+  --surface-border: rgba(10,10,10,0.14);
+  --surface-border-hover: rgba(10,10,10,0.3);
+
+  --purple: #7B3FE4;
+  --purple-light: #7B3FE4;
+  --teal: #008B74;
+  --teal-light: #007562;
+  --gold: #F07820;
+  --gold-light: #A84C08;
+  --pink: #A8124A;
+  --pink-light: #A8124A;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-body); min-height: 100vh; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, p, ul { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 3px; }
+code { font-family: var(--font-mono); font-size: 0.88em; color: var(--ink); }
+.container { max-width: 1240px; margin: 0 auto; padding-left: clamp(20px, 5vw, 48px); padding-right: clamp(20px, 5vw, 48px); }
+
+/* Header band */
+.hero { background: var(--hero-grad); }
+.nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; padding-top: 20px; padding-bottom: 20px; }
+.wordmark { display: flex; align-items: baseline; gap: 5px; }
+.wordmark .ox { font-family: var(--font-mono); font-weight: 500; color: var(--ink-softer); font-size: 21px; }
+.wordmark .e8 { font-family: var(--font-display); letter-spacing: 0.04em; font-size: 32px; line-height: 1.2; }
+.nav-links { display: flex; gap: 12px 24px; flex-wrap: wrap; }
+.nav-links > * { font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.nav-links > *:hover { color: var(--purple-light); }
+.eyebrow { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--purple-light); margin-bottom: 16px; }
+.lede { font-size: 18px; line-height: 1.5; color: var(--ink-soft); max-width: 680px; margin-top: 20px; text-wrap: pretty; }
+
+.pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pills button { font: 12px/1.4 var(--font-mono); padding: 5px 11px; border-radius: 999px; border: 1px solid var(--surface-border); color: var(--ink-soft); white-space: nowrap; }
+.pills button:hover { color: var(--ink); border-color: var(--surface-border-hover); }
+.pills button.on { color: var(--accent-light, var(--purple-light)); border-color: var(--accent, var(--purple)); background: color-mix(in srgb, var(--accent, var(--purple)) 20%, transparent); }
+/* Keymap cards */
+.card { position: relative; overflow: hidden; border: 1px solid var(--surface-border); border-radius: 20px; padding: 24px 22px 16px; background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 16%, transparent) 0, var(--surface) 220px); transition: border-color 200ms ease; }
+.card:hover { border-color: var(--surface-border-hover); }
+.card::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 260ms ease; background: radial-gradient(440px circle at var(--mx, 0) var(--my, 0), color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%); }
+.card:hover::before { opacity: 1; }
+.card > * { position: relative; }
+kbd { flex-shrink: 0; font: 12.5px var(--font-mono); white-space: nowrap; color: var(--accent-light); background: var(--surface); border: 1px solid var(--surface-border); border-radius: 6px; padding: 2px 7px; }
+.footer { border-top: 1px solid var(--border); }
+.footer .container { padding-top: clamp(28px, 6vw, 44px); padding-bottom: clamp(28px, 6vw, 44px); display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; }
+.footer-meta { display: flex; gap: 8px 26px; flex-wrap: wrap; font: 13px/1.5 var(--font-mono); color: var(--ink-softer); }
+.footer-meta code { font-size: 1em; }
+
+/* Overview page */
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+[hidden] { display: none !important; }
+.nav-links a[aria-current="page"] { color: var(--ink); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: end; padding-top: clamp(32px, 6vw, 72px); padding-bottom: clamp(48px, 7vw, 88px); }
+.hero-grid h1 { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.01em; line-height: 0.92; font-size: clamp(50px, 9vw, 112px); }
+.cta-row { display: flex; flex-wrap: wrap; gap: 16px 32px; margin-top: 32px; }
+.cta-link { font-family: var(--font-mono); font-size: 18px; border-bottom: 2px solid var(--purple); padding-bottom: 5px; }
+.cta-link:hover { color: var(--purple-light); border-color: var(--purple-light); }
+.text-btn { font: 12px var(--font-mono); color: var(--ink-softer); }
+.text-btn:hover { color: var(--ink); }
+
+.term { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.term-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.term-body { height: 300px; overflow-y: auto; padding: 18px; font: 13px/1.9 var(--font-mono); color: var(--ink-softer); }
+.term-body div { overflow-wrap: anywhere; }
+.term-body .cmd { color: var(--ink); }
+.term-body .cmd::before { content: "$ "; color: var(--purple-light); }
+.term-body .hit { color: var(--ink); background: color-mix(in srgb, var(--purple) 20%, transparent); border-left: 3px solid var(--purple); margin: 4px -9px; padding: 1px 0 1px 9px; }
+
+.strip { position: sticky; top: 0; z-index: 20; background: var(--bg-alt); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.strip .container { display: flex; align-items: center; gap: 14px 36px; padding-top: 14px; padding-bottom: 14px; }
+.strip-title { font-family: var(--font-display); font-size: 26px; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
+.strip-links { display: flex; gap: 26px; overflow-x: auto; scrollbar-width: none; font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.strip-links a { white-space: nowrap; }
+.strip-links a:hover { color: var(--purple-light); }
+
+.band { padding-top: clamp(56px, 8vw, 96px); padding-bottom: clamp(56px, 8vw, 96px); background: var(--bg); color: var(--ink); }
+.band.alt { background: var(--bg-alt); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.sec-head { display: flex; justify-content: space-between; align-items: end; gap: 24px 32px; flex-wrap: wrap; margin-bottom: 40px; }
+.sec-head h2 { font-size: clamp(30px, 5vw, 46px); font-weight: 600; letter-spacing: -0.015em; line-height: 1.15; }
+.sec-head p { margin-top: 14px; font-size: 17px; line-height: 1.6; color: var(--ink-soft); max-width: 680px; text-wrap: pretty; }
+.sec-head kbd { color: var(--ink); }
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
+.split.wide-left { grid-template-columns: minmax(0, 1fr) 340px; align-items: stretch; }
+.panel { border: 1px solid var(--surface-border); border-radius: 20px; background: var(--surface); padding: 28px; }
+.panel h3 { font-size: 20px; font-weight: 600; line-height: 1.3; margin-bottom: 10px; }
+.panel .code + h3 { margin-top: 28px; }
+.panel p { color: var(--ink-soft); line-height: 1.6; }
+.note { font-size: 14px; margin-top: 18px; }
+.note.warn { border-left: 3px solid var(--gold); padding-left: 14px; margin: 0 0 4px; }
+.code { display: flex; flex-direction: row-reverse; align-items: flex-start; margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.code pre { flex: 1; min-width: 0; margin: 0; padding: 16px; overflow-x: auto; font: 13px/1.7 var(--font-mono); color: var(--ink); }
+.copy { flex-shrink: 0; margin: 11px 11px 0 0; font: 12px var(--font-mono); color: var(--ink-soft); background: var(--bg-alt); border: 1px solid var(--surface-border); border-radius: 999px; padding: 4px 11px; }
+.copy:hover { color: var(--ink); border-color: var(--surface-border-hover); }
+.checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.checks label { display: flex; align-items: center; gap: 8px; font: 13px var(--font-mono); color: var(--ink-soft); border: 1px solid var(--surface-border); border-radius: 999px; padding: 6px 13px; cursor: pointer; }
+.checks label:has(:checked) { color: var(--ink); border-color: var(--purple); background: color-mix(in srgb, var(--purple) 20%, transparent); }
+.checks input { accent-color: var(--purple); margin: 0; }
+.defs { margin: 0; }
+.defs > div { padding: 14px 0; border-top: 1px solid var(--border); }
+.defs > div:first-child { border-top: 0; padding-top: 4px; }
+.defs dt { font: 14px var(--font-mono); color: var(--purple-light); }
+.defs dd { margin: 5px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-soft); }
+.defs dd code { overflow-wrap: anywhere; }
+
+.map { border: 1px solid var(--surface-border); border-radius: 20px; background: var(--surface); padding: 14px; overflow-x: auto; display: grid; align-items: center; }
+.map svg { width: 100%; min-width: 640px; height: auto; display: block; }
+.edge { fill: none; stroke: var(--surface-border-hover); stroke-width: 1.5; stroke-dasharray: 5 5; animation: flow 1.4s linear infinite; }
+.edge.on { stroke: var(--purple); stroke-width: 2; }
+@keyframes flow { to { stroke-dashoffset: -20; } }
+.node { --accent: var(--ink-softer); cursor: pointer; outline: none; }
+.node rect { rx: 12; fill: var(--surface); stroke: color-mix(in srgb, var(--accent) 60%, transparent); stroke-width: 1.2; transition: fill 200ms ease; }
+.node:hover rect, .node:focus-visible rect { stroke: var(--purple-light); stroke-width: 2; }
+.node.on rect { stroke: var(--purple); stroke-width: 2; fill: color-mix(in srgb, var(--purple) 20%, transparent); }
+.node text { fill: var(--ink); font-family: var(--font-display); font-size: 23px; letter-spacing: 0.03em; text-transform: uppercase; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.node .sub { fill: var(--ink-soft); font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0; text-transform: none; }
+#node-detail h3 { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; margin-bottom: 14px; }
+#node-detail p + p { margin-top: 12px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px; }
+.cards .card { padding: 28px 24px; border-radius: 24px; }
+.card h3 { font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: 0.96; text-transform: uppercase; }
+.card .path { font: 12.5px var(--font-mono); color: var(--accent-light); margin: 12px 0 14px; overflow-wrap: anywhere; }
+.card p { font-size: 15.5px; line-height: 1.55; color: var(--ink-soft); }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.tag { font: 12px var(--font-mono); padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent-light); }
+
+.tmux { display: flex; flex-direction: column; border: 1px solid var(--surface-border); border-radius: 20px; overflow: hidden; background: var(--bg); }
+.tmux-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(140px, 1fr); gap: 1px; background: var(--border); }
+.pane { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 18px; background: var(--bg); font: 14px/1.5 var(--font-mono); min-width: 0; overflow-wrap: anywhere; }
+.pane-kind { font: 600 14px var(--font-body); color: var(--ink-softer); }
+.pane .dim { color: var(--ink-softer); }
+.pane.on { background: color-mix(in srgb, var(--purple) 20%, var(--bg)); box-shadow: inset 3px 0 0 var(--purple); }
+.pane.on .pane-kind { color: var(--purple-light); }
+.pane:focus-visible { outline-offset: -4px; }
+.tmux-bar { display: flex; gap: 18px; font: 12.5px var(--font-mono); color: var(--ink-soft); border-top: 1px solid var(--border); }
+.tmux-bar span { padding: 8px 14px; }
+.tmux-bar .win { background: var(--purple); color: #fff; }
+.pad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-areas: ". up ." "left down right"; gap: 8px; justify-content: center; margin-bottom: 22px; }
+.pad button { height: 52px; border: 1px solid var(--surface-border); border-radius: 12px; font-family: var(--font-display); font-size: 26px; background: var(--bg); }
+.pad button:hover, .pad button.on { border-color: var(--purple); background: color-mix(in srgb, var(--purple) 20%, transparent); }
+[data-dir="up"] { grid-area: up; } [data-dir="left"] { grid-area: left; } [data-dir="down"] { grid-area: down; } [data-dir="right"] { grid-area: right; }
+
+.kb-scroll { overflow-x: auto; padding-bottom: 6px; }
+.kb { display: flex; flex-direction: column; gap: 8px; min-width: 900px; }
+.kb-row { display: flex; gap: 8px; }
+.key { flex: 1 1 0; height: 78px; border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; justify-content: space-between; font: 12px/1.25 var(--font-mono); color: var(--ink-softer); }
+.key b { font-family: var(--font-display); font-weight: 400; font-size: 22px; line-height: 1; }
+.key.mapped { color: var(--accent-light); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.key.mapped b { color: var(--ink); }
+.key.caps { flex: 1.8 1 0; }
+.key.gap { visibility: hidden; flex: 0.9 1 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 22px; color: var(--ink-soft); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); margin-right: 9px; }
+
+.spells { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 56px; }
+.spell { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: baseline; padding: 15px 0; border-top: 1px solid var(--border); }
+.spell b { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; color: var(--accent-light); }
+.spell code { color: var(--ink); font-size: 14px; }
+
+.faqs { display: grid; gap: 0; }
+.faqs details { border-top: 1px solid var(--border); padding: 20px 0; }
+.faqs details:last-child { border-bottom: 1px solid var(--border); }
+.faqs summary { font-size: 19px; font-weight: 600; cursor: pointer; }
+.faqs summary:hover { color: var(--purple-light); }
+.faqs p { margin-top: 12px; max-width: 760px; line-height: 1.65; color: var(--ink-soft); }
+.cta { display: flex; justify-content: space-between; align-items: end; gap: 32px 56px; flex-wrap: wrap; padding-top: 88px; padding-bottom: 88px; }
+.cta h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(40px, 7vw, 72px); line-height: 0.92; text-transform: uppercase; max-width: 620px; }
+.footer-meta a:hover { color: var(--purple-light); }
+
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 44px 48px; }
+.tools h3 { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; padding-bottom: 14px; border-bottom: 2px solid var(--accent); }
+.tools dl { margin: 0; }
+.tools dl > div { display: grid; grid-template-columns: 130px 1fr; gap: 14px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.tools dt { font: 14px var(--font-mono); color: var(--accent-light); }
+.tools dd { margin: 0; color: var(--ink-soft); }
+
+@media (max-width: 900px) {
+  .hero-grid, .split, .split.wide-left { grid-template-columns: minmax(0, 1fr); }
+  .strip-title { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav class="container nav" aria-label="Site">
+    <a class="wordmark" href="index.html"><span class="ox">~/</span><span class="e8">Dotfiles</span></a>
+    <div class="nav-links">
+      <a href="index.html" aria-current="page">Overview</a>
+      <a href="nvim-keymaps.html">Neovim keymaps</a>
+      <a href="https://github.com/DarkThrone/dotfiles">GitHub</a>
+      <button id="theme-toggle" type="button">Light theme</button>
+    </div>
+  </nav>
+  <div class="container hero-grid">
+    <div>
+      <div class="eyebrow">macOS, zsh, tmux, Neovim</div>
+      <h1>Same keys<br>in every pane.</h1>
+      <p class="lede">DarkThrone's Mac setup: one chord to move between Neovim splits and tmux panes, arrows under Caps Lock, and a git that takes spells. Take the pieces you like.</p>
+      <div class="cta-row">
+        <a class="cta-link" href="#setup">Set it up</a>
+        <a class="cta-link" href="nvim-keymaps.html">Browse the keymaps</a>
+      </div>
+    </div>
+    <div class="term" role="group" aria-label="Terminal walkthrough">
+      <div class="term-bar">
+        <div class="pills" role="group" aria-label="Walkthrough">
+          <button type="button" class="on" aria-pressed="true" data-term="install">install</button>
+          <button type="button" aria-pressed="false" data-term="shell">fzf helpers</button>
+          <button type="button" aria-pressed="false" data-term="git">git spells</button>
+        </div>
+        <button type="button" class="text-btn" id="term-replay">Replay</button>
+      </div>
+      <div class="term-body" id="term-output"></div>
+    </div>
+  </div>
+</header>
+
+<nav class="strip" aria-label="On this page">
+  <div class="container">
+    <span class="strip-title">On this page</span>
+    <div class="strip-links">
+      <a href="#setup">Setup</a><a href="#layout">Layout</a><a href="#configs">Configs</a><a href="#tools">Tools</a><a href="#panes">Panes</a><a href="#caps">Caps layer</a><a href="#git">Git spells</a><a href="#help">Help</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+<section class="band" id="setup">
+  <div class="container">
+    <div class="sec-head">
+      <div>
+        <h2>Set it up</h2>
+        <p>One script installs the tools and languages with Homebrew and links the configs with GNU Stow. If you only want the zsh helpers, you can skip all that.</p>
+      </div>
+      <div class="pills" role="group" aria-label="Setup path">
+        <button type="button" class="on" aria-pressed="true" data-setup="zsh">zsh helpers only</button>
+        <button type="button" aria-pressed="false" data-setup="full">Everything</button>
+      </div>
+    </div>
+
+    <div class="split" id="setup-zsh">
+      <div class="panel">
+        <h3>Add the fzf helpers to Zimfw</h3>
+        <p><code>dot-zim</code> is public, so this works for anyone. Add the modules to <code>~/.zimrc</code>, then install them.</p>
+        <div class="code"><button type="button" class="copy">Copy</button><pre>zmodule DarkThrone/dot-zim --root modules/gitgud
+zmodule DarkThrone/dot-zim --root modules/yarngud</pre></div>
+        <div class="code"><button type="button" class="copy">Copy</button><pre>zimfw install</pre></div>
+      </div>
+      <div class="panel">
+        <h3>What you get</h3>
+        <dl class="defs">
+          <div><dt>gco</dt><dd>Pick a branch in fzf, with its last 10 commits as a preview.</dd></div>
+          <div><dt>gadd</dt><dd>Pick changed files to stage. Shift-Tab selects several.</dd></div>
+          <div><dt>get_tests</dt><dd>Find test files. Ctrl-T switches between unit and integration tests.</dd></div>
+        </dl>
+        <p class="note">They need <code>fzf</code>, <code>git</code> and <code>fd</code>.</p>
+      </div>
+    </div>
+
+    <div class="split" id="setup-full" hidden>
+      <div class="panel">
+        <h3>1. Clone with submodules</h3>
+        <p class="note">The submodules use SSH, so you need a key on your GitHub account.</p>
+        <div class="code"><button type="button" class="copy">Copy</button><pre>git clone --recurse-submodules https://github.com/DarkThrone/dotfiles.git ~/dotfiles
+cd ~/dotfiles</pre></div>
+        <h3>2. Run the installer</h3>
+        <div class="checks" id="install-flags">
+          <label><input type="checkbox" value="--dry-run" checked>preview only</label>
+          <label><input type="checkbox" value="--no-apps">skip desktop apps</label>
+          <label><input type="checkbox" value="--links-only">skip Homebrew</label>
+        </div>
+        <div class="code"><button type="button" class="copy">Copy</button><pre id="install-cmd"></pre></div>
+        <p class="note" id="install-note" aria-live="polite"></p>
+      </div>
+      <div class="panel">
+        <h3>What it does</h3>
+        <dl class="defs">
+          <div><dt>brew bundle</dt><dd>Installs what's missing from the <code>Brewfile</code>. It doesn't upgrade anything, and it leaves tools you installed another way alone.</dd></div>
+          <div><dt>back up</dt><dd>Renames a config that's in the way, so <code>nvim</code> becomes <code>nvim.pre-dotfiles</code>. Nothing is deleted.</dd></div>
+          <div><dt>stow</dt><dd>Links each folder into <code>~/.config</code>, the zsh config into place, and the zsh helpers into <code>~/.zim-local</code>.</dd></div>
+          <div><dt>agents</dt><dd>Gives Claude Code, Codex, Grok and Antigravity the same instructions, skills, MCP servers and plugins.</dd></div>
+          <div><dt>git</dt><dd>Asks for your name and email once, keeps them out of the repo, and signs commits with your SSH key.</dd></div>
+          <div><dt>languages</dt><dd>Sets up Rust and Node, then builds and runs a small program in every language to check the paths.</dd></div>
+          <div><dt>plugins</dt><dd>Installs the Zim modules, restores Neovim's pinned plugins and downloads the tmux plugin manager.</dd></div>
+        </dl>
+        <p class="note">It replaces <code>~/.zshrc</code> and <code>~/.zimrc</code>, and keeps your old ones as <code>.pre-dotfiles</code>. It's safe to run again. Later, <code>dotup</code> updates everything, and <code>./macos.sh</code> sets up the keyboard, Finder, Dock and Touch ID, with an undo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="layout">
+  <div class="container">
+    <div class="sec-head"><div>
+      <h2>How it fits together</h2>
+      <p>One repo that pins two others. Select a box to see what it holds.</p>
+    </div></div>
+    <div class="split wide-left">
+      <div class="map">
+        <svg viewBox="0 0 840 330" role="group" aria-label="How the repositories connect">
+          <path class="edge" data-a="root" data-b="config" d="M225,165 C270,165 270,65 315,65"/>
+          <path class="edge" data-a="root" data-b="zim" d="M225,165 L315,165"/>
+          <path class="edge" data-a="root" data-b="ci" d="M225,165 C270,165 270,265 315,265"/>
+          <path class="edge" data-a="config" data-b="home" d="M505,65 L600,65"/>
+          <path class="edge" data-a="zim" data-b="zimfw" d="M505,165 L600,165"/>
+          <path class="edge" data-a="ci" data-b="site" d="M505,265 L600,265"/>
+          <g class="node" data-node="root" tabindex="0" role="button" transform="translate(125,165)"><rect x="-100" y="-34" width="200" height="68"/><text y="-7">dotfiles</text><text class="sub" y="14">installer and zsh config</text></g>
+          <g class="node" style="--accent: var(--purple)" data-node="config" tabindex="0" role="button" transform="translate(410,65)"><rect x="-95" y="-34" width="190" height="68"/><text y="-7">dot-config</text><text class="sub" y="14">submodule, app configs</text></g>
+          <g class="node" style="--accent: var(--teal)" data-node="zim" tabindex="0" role="button" transform="translate(410,165)"><rect x="-95" y="-34" width="190" height="68"/><text y="-7">dot-zim</text><text class="sub" y="14">submodule, zsh helpers</text></g>
+          <g class="node" style="--accent: var(--gold)" data-node="ci" tabindex="0" role="button" transform="translate(410,265)"><rect x="-95" y="-34" width="190" height="68"/><text y="-7">pages.yml</text><text class="sub" y="14">runs on push to main</text></g>
+          <g class="node" style="--accent: var(--purple)" data-node="home" tabindex="0" role="button" transform="translate(710,65)"><rect x="-110" y="-34" width="220" height="68"/><text y="-7">~/.config</text><text class="sub" y="14">one symlink per app</text></g>
+          <g class="node" style="--accent: var(--teal)" data-node="zimfw" tabindex="0" role="button" transform="translate(710,165)"><rect x="-110" y="-34" width="220" height="68"/><text y="-7">~/.zim-local</text><text class="sub" y="14">loaded by ~/.zimrc</text></g>
+          <g class="node" style="--accent: var(--gold)" data-node="site" tabindex="0" role="button" transform="translate(710,265)"><rect x="-110" y="-34" width="220" height="68"/><text y="-7">This site</text><text class="sub" y="14">overview + keymaps</text></g>
+        </svg>
+      </div>
+      <div class="panel" id="node-detail" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="configs">
+  <div class="container">
+    <div class="sec-head"><div>
+      <h2>What's inside</h2>
+      <p>The app configs live in <code>dot-config</code>. zsh, the agent setup and the macOS settings are in the main repo.</p>
+    </div></div>
+    <div class="cards" id="config-cards"></div>
+  </div>
+</section>
+
+<section class="band alt" id="tools">
+  <div class="container">
+    <div class="sec-head"><div>
+      <h2>The toolbox</h2>
+      <p>What the <code>Brewfile</code> installs, besides the apps above.</p>
+    </div></div>
+    <div class="tools" id="tool-groups"></div>
+  </div>
+</section>
+
+<section class="band" id="panes">
+  <div class="container">
+    <div class="sec-head"><div>
+      <h2>One chord, every pane</h2>
+      <p><kbd>Ctrl</kbd> <kbd>Shift</kbd> and <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> moves through Neovim splits, terminals inside Neovim and tmux panes without caring which is which. Click a pane or use the pad to try it.</p>
+    </div></div>
+    <div class="split wide-left">
+      <div class="tmux">
+        <div class="tmux-grid">
+          <button type="button" class="pane on" data-pane="0"><span class="pane-kind">Neovim split</span><span>lua/remap.lua</span><span class="dim">vim.g.mapleader = " "</span></button>
+          <button type="button" class="pane" data-pane="1"><span class="pane-kind">Terminal inside Neovim</span><span>claude-code</span><span class="dim">leaves terminal mode for you</span></button>
+          <button type="button" class="pane" data-pane="2"><span class="pane-kind">tmux pane</span><span>zsh</span><span class="dim">$ gco</span></button>
+          <button type="button" class="pane" data-pane="3"><span class="pane-kind">tmux pane</span><span>tests</span><span class="dim">$ get_tests</span></button>
+        </div>
+        <div class="tmux-bar"><span class="win">1 nvim *</span><span id="pane-log" aria-live="polite"></span></div>
+      </div>
+      <div class="panel">
+        <div class="pad" role="group" aria-label="Move between panes">
+          <button type="button" data-dir="up" aria-label="Move up">K</button>
+          <button type="button" data-dir="left" aria-label="Move left">H</button>
+          <button type="button" data-dir="down" aria-label="Move down">J</button>
+          <button type="button" data-dir="right" aria-label="Move right">L</button>
+        </div>
+        <dl class="defs">
+          <div><dt>Ctrl-A then | or -</dt><dd>Split the tmux pane side by side or stacked.</dd></div>
+          <div><dt>Ctrl-A then Shift-H J K L</dt><dd>Resize the pane. Keep tapping to repeat.</dd></div>
+          <div><dt>Ctrl-L</dt><dd>Left alone, so it still clears the shell and Neovim's multicursors.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="caps">
+  <div class="container">
+    <div class="sec-head"><div>
+      <h2>The Caps Lock layer</h2>
+      <p>Tap Caps Lock for Escape. Hold it and Karabiner turns the letters into movement and selection, in every app.</p>
+    </div></div>
+    <div class="kb-scroll"><div class="kb" id="kb"></div></div>
+    <div class="legend">
+      <span style="--accent: var(--purple)">Move</span><span style="--accent: var(--teal)">Move by word</span><span style="--accent: var(--gold)">Select</span><span style="--accent: var(--pink)">Select by word</span>
+    </div>
+  </div>
+</section>
+
+<section class="band paper" id="git">
+  <div class="container">
+    <div class="sec-head"><div>
+      <h2>Git, with spells</h2>
+      <p>The aliases are real and so are the consequences. <code>git sacrifice</code> is still a hard reset.</p>
+    </div></div>
+    <div class="spells" id="spells"></div>
+  </div>
+</section>
+
+<section class="band" id="help">
+  <div class="container">
+    <div class="sec-head"><div><h2>When something is off</h2></div></div>
+    <div class="faqs">
+      <details open><summary>Neovim plugins changed after a pull</summary><p>Versions are pinned in <code>nvim/lazy-lock.json</code>. Restore them with <code>nvim --headless "+Lazy! restore" +qa</code>. Use <code>:Lazy sync</code> only when you mean to upgrade.</p></details>
+      <details><summary>Ctrl-Shift-H does the same as Ctrl-H</summary><p>Your terminal has to report the two separately. <code>tmux.conf</code> turns on <code>extended-keys</code>, so reload it with Ctrl-A then R.</p></details>
+      <details><summary>The tmux plugins are missing</summary><p>The installer only downloads TPM, the plugin manager. Start tmux, then press Ctrl-A and Shift-I to install the rest.</p></details>
+      <details><summary>I want my old config back</summary><p>Remove the links with <code>stow -D -t ~/.config dot-config</code> from the repo, then rename the <code>.pre-dotfiles</code> folder back. The README has the commands for zsh.</p></details>
+      <details><summary>Node is the wrong version</summary><p>fnm reads <code>.nvmrc</code> or <code>.node-version</code> when you <code>cd</code> into a project. If that version is missing, run <code>fnm install --use</code> there.</p></details>
+      <details><summary>My old aliases are gone</summary><p>The installer kept your file as <code>~/.zshrc.pre-dotfiles</code>. Move what you need to <code>~/.zshrc.local</code>, which loads last and isn't in git.</p></details>
+      <details><summary>Commits show the wrong author</summary><p>Your name and email are in <code>~/.gitconfig.local</code>. A <code>[user]</code> block in <code>~/.gitconfig</code> wins over it.</p></details>
+      <details><summary>Treesitter parsers don't build</summary><p>The config uses the <code>main</code> branch of nvim-treesitter, which needs Neovim 0.12 or newer and the <code>tree-sitter</code> CLI: <code>brew install tree-sitter-cli</code>.</p></details>
+      <details><summary>An agent is missing a skill or MCP server</summary><p>Run <code>agentsync</code>. If it says it kept your own, you already had one with that name. For Grok, check with <code>grok inspect</code>.</p></details>
+      <details><summary>Icons show up as boxes</summary><p>Ghostty expects JetBrainsMono Nerd Font. The <code>Brewfile</code> has it, or run <code>brew install --cask font-jetbrains-mono-nerd-font</code>.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<section class="hero cta-band">
+  <div class="container cta">
+    <h2>Every Neovim keymap, searchable.</h2>
+    <a class="cta-link" href="nvim-keymaps.html">Open the cheatsheet</a>
+  </div>
+</section>
+
+<footer class="footer"><div class="container">
+  <a class="wordmark" href="index.html"><span class="ox">~/</span><span class="e8">Dotfiles</span></a>
+  <div class="footer-meta"><a href="nvim-keymaps.html">Neovim keymaps</a><a href="https://github.com/DarkThrone/dotfiles">github.com/DarkThrone/dotfiles</a><a href="https://github.com/DarkThrone/dot-zim">github.com/DarkThrone/dot-zim</a></div>
+</div></footer>
+
+<script>
+(() => {
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const el = (tag, props = {}, ...kids) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...kids);
+    return node;
+  };
+  const accent = name => `--accent: var(--${name}); --accent-light: var(--${name}-light)`;
+
+  // Theme, shared with the keymap page
+  const root = document.documentElement;
+  const themeToggle = $('#theme-toggle');
+  function setTheme(theme) {
+    root.dataset.theme = theme;
+    themeToggle.textContent = theme === 'light' ? 'Dark theme' : 'Light theme';
+  }
+  setTheme(localStorage.getItem('nvim-keymaps-theme') === 'light' ? 'light' : 'dark');
+  themeToggle.addEventListener('click', () => {
+    const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    localStorage.setItem('nvim-keymaps-theme', next);
+  });
+
+  function pressOnly(buttons, active) {
+    buttons.forEach(b => {
+      b.classList.toggle('on', b === active);
+      b.setAttribute('aria-pressed', String(b === active));
+    });
+  }
+
+  // Terminal walkthrough
+  const scripts = {
+    install: [
+      ['cmd', './install.sh'],
+      ['out', '==> Homebrew packages'],
+      ['out', '==> Links'],
+      ['out', 'kept your old nvim as ~/.config/nvim.pre-dotfiles'],
+      ['hit', '~/.config/nvim'],
+      ['out', '~/.config/tmux'],
+      ['out', '==> Coding agents'],
+      ['out', '==> Toolchains'],
+      ['out', '==> Plugins'],
+      ['out', 'restoring Neovim plugins to the versions in lazy-lock.json'],
+      ['out', 'Done.'],
+    ],
+    shell: [
+      ['cmd', 'gco'],
+      ['out', '  main'],
+      ['hit', 'fix-pane-resize'],
+      ['out', '  try-new-statusline'],
+      ['cmd', 'gadd'],
+      ['out', '> M nvim/lua/remap.lua'],
+      ['out', '> M tmux/tmux.conf'],
+      ['cmd', 'get_tests'],
+      ['out', 'Unit Tests>  (Ctrl-T for integration)'],
+    ],
+    git: [
+      ['cmd', 'git enchant tmux/tmux.conf'],
+      ['cmd', 'git brew -m "Resize panes with HJKL"'],
+      ['cmd', 'git smite'],
+      ['hit', 'push --force-with-lease'],
+      ['cmd', 'git spells'],
+      ['out', '## fix-pane-resize...origin/fix-pane-resize'],
+    ],
+  };
+  const term = $('#term-output');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let termKey = 'install';
+  let timer;
+  function play() {
+    clearTimeout(timer);
+    term.replaceChildren();
+    const lines = scripts[termKey];
+    let i = 0;
+    let typed = 0;
+    let row;
+    const step = () => {
+      if (i >= lines.length) return;
+      const [kind, text] = lines[i];
+      if (!row) {
+        row = el('div', { className: kind });
+        term.append(row);
+      }
+      typed = kind === 'cmd' && !calm ? typed + 2 : text.length;
+      row.textContent = text.slice(0, typed);
+      term.scrollTop = term.scrollHeight;
+      let wait = 28;
+      if (typed >= text.length) {
+        i += 1;
+        typed = 0;
+        row = undefined;
+        wait = 320;
+      }
+      if (calm) step();
+      else timer = setTimeout(step, wait);
+    };
+    step();
+  }
+  const termButtons = $$('[data-term]');
+  termButtons.forEach(b => b.addEventListener('click', () => {
+    termKey = b.dataset.term;
+    pressOnly(termButtons, b);
+    play();
+  }));
+  $('#term-replay').addEventListener('click', play);
+  play();
+
+  // Setup path
+  const setupButtons = $$('[data-setup]');
+  setupButtons.forEach(b => b.addEventListener('click', () => {
+    pressOnly(setupButtons, b);
+    $('#setup-zsh').hidden = b.dataset.setup !== 'zsh';
+    $('#setup-full').hidden = b.dataset.setup !== 'full';
+  }));
+
+  const flags = $$('#install-flags input');
+  function renderInstall() {
+    const on = flags.filter(b => b.checked).map(b => b.value);
+    $('#install-cmd').textContent = ['./install.sh', ...on].join(' ');
+    $('#install-note').textContent = on.includes('--dry-run')
+      ? 'Shows every step and changes nothing. Untick it when you like what you see.'
+      : 'This one makes changes.';
+  }
+  flags.forEach(b => b.addEventListener('change', renderInstall));
+  renderInstall();
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.copy');
+    if (!btn || !navigator.clipboard) return;
+    navigator.clipboard.writeText($('pre', btn.parentElement).textContent).then(() => {
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1300);
+    });
+  });
+
+  // Layout map
+  const nodes = {
+    root: ['dotfiles', 'The public repo you clone. It holds the installer, the Brewfile, the zsh config, the macOS settings, the coding agent setup, this site and a pinned commit for each submodule.', 'Updating a config means committing in the submodule first, then moving the pin here.'],
+    config: ['dot-config', 'One folder per app: Neovim, tmux, git, Ghostty, Karabiner, lazygit, yazi, bat and btop. It also holds the skills for the coding agents.', 'The keymap page is generated from its Neovim folder.'],
+    zim: ['dot-zim', 'Two small Zimfw modules, gitgud and yarngud, which wrap git and test files in fzf.', 'It is public and works without the rest of the setup.'],
+    ci: ['pages.yml', 'Checks out the pinned dot-config, then runs Neovim headless to read the keymaps out of the Lua source with Tree-sitter.', 'No plugins load, so the build is quick and has nothing to install but Neovim.'],
+    home: ['~/.config', 'Each app reads its own folder here. The folders are symlinks, so editing a live config edits the repo.', 'Nothing is overwritten: the installer renames an existing config before it links the new one.'],
+    zimfw: ['~/.zim-local', 'Links to the modules on disk, so you can edit them in place. ~/.zimrc tells Zimfw to load them from here.', 'Without the rest of the setup, point Zimfw at the public repo instead.'],
+    site: ['This site', 'This page plus the generated cheatsheet, published to GitHub Pages.', 'Both follow the look of the 0xE8 website.'],
+  };
+  function selectNode(key) {
+    $$('.node').forEach(n => n.classList.toggle('on', n.dataset.node === key));
+    $$('.edge').forEach(p => p.classList.toggle('on', p.dataset.a === key || p.dataset.b === key));
+    const [title, ...paras] = nodes[key];
+    $('#node-detail').replaceChildren(el('h3', { textContent: title }), ...paras.map(t => el('p', { textContent: t })));
+  }
+  $$('.node').forEach(n => {
+    n.addEventListener('click', () => selectNode(n.dataset.node));
+    n.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      selectNode(n.dataset.node);
+    });
+  });
+  selectNode('root');
+
+  // Config cards
+  const configs = [
+    ['Neovim', 'nvim → ~/.config/nvim', 'purple', 'Ten language servers plus Java, blink completion, snacks pickers, debugging and tests. Needs 0.12 or newer.', ['lazy.nvim', 'harpoon', 'oil', 'dap', 'neotest']],
+    ['tmux', 'tmux → ~/.config/tmux', 'teal', 'Ctrl-A prefix, | and - to split, mouse on, and pane movement shared with Neovim.', ['project switcher', 'tpm', 'tmux-yank', 'agent-sidebar']],
+    ['zsh', 'zsh → ~/.zshrc, ~/.config/zsh', 'gold', 'A short loader and one small file per topic, plus fzf pickers for branches, changed files and tests.', ['zimfw', 'fnm', 'gco', 'gadd', 'get_tests']],
+    ['Karabiner', 'karabiner → ~/.config/karabiner', 'pink', 'Caps Lock is Escape on tap, and an arrow, word and selection layer on hold.', ['hjkl', 'home/end', 'word jumps']],
+    ['Git', 'git → ~/.config/git', 'purple', 'diff-so-fancy diffs, readable graph logs, a repo-wide grep and a spellbook of aliases.', ['lg', 'gra', 'smite']],
+    ['Ghostty', 'ghostty → ~/.config/ghostty', 'teal', 'Catppuccin Frappe on a blurred, see-through window. Left Option sends Alt, right Option still types accents.', ['JetBrainsMono']],
+    ['Terminal tools', 'lazygit, yazi, bat, btop → ~/.config', 'pink', 'The same Catppuccin Frappe theme as Ghostty. lazygit shows its diffs with diff-so-fancy.', ['lazygit', 'yazi', 'bat', 'btop']],
+    ['macOS', './macos.sh', 'purple', 'Fast key repeat, Finder, Dock and Touch ID for sudo. It saves your old settings, so you can undo it.', ['--dry-run', '--undo']],
+    ['Coding agents', 'agents → ~/.claude, ~/.codex, ~/.gemini', 'gold', 'One set of instructions, skills, MCP servers and plugins, shared by Claude Code, Codex, Grok and Antigravity.', ['agentsync', 'playwright', 'github', 'context7']],
+  ];
+  $('#config-cards').append(...configs.map(([name, path, color, text, tags]) => {
+    const card = el('article', { className: 'card' },
+      el('h3', { textContent: name }),
+      el('div', { className: 'path', textContent: path }),
+      el('p', { textContent: text }),
+      el('div', { className: 'tags' }, ...tags.map(t => el('span', { className: 'tag', textContent: t }))));
+    card.style.cssText = accent(color);
+    card.addEventListener('mousemove', e => {
+      const box = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - box.left}px`);
+      card.style.setProperty('--my', `${e.clientY - box.top}px`);
+    });
+    return card;
+  }));
+
+  // Tools
+  const tools = [
+    ['Git and files', 'purple', [['gh', 'GitHub from the terminal'], ['lazygit', 'a full-screen git'], ['yazi', 'file manager'], ['diff-so-fancy', 'readable diffs']]],
+    ['Find things', 'teal', [['fzf', 'fuzzy picker'], ['ripgrep', 'search inside files'], ['fd', 'find files by name'], ['ast-grep', 'search code by structure'], ['zoxide', 'jump to folders you use'], ['direnv', 'environment variables per project']]],
+    ['Look at things', 'gold', [['bat', 'cat with highlighting'], ['eza', 'a better ls'], ['glow', 'Markdown'], ['btop', 'what the Mac is doing'], ['dust', "what's using the disk"], ['duf', 'free space'], ['tealdeer', 'short examples, as tldr']]],
+    ['Data and testing', 'pink', [['jq', 'JSON'], ['yq', 'YAML'], ['xh', 'HTTP requests'], ['hyperfine', 'benchmarks'], ['lazydocker', 'Docker']]],
+    ['Languages', 'teal', [['rustup', 'Rust'], ['go', 'Go'], ['fnm', 'Node, one version per project'], ['pnpm, yarn', 'Node packages'], ['bun', 'JavaScript and TypeScript'], ['odin, ols', 'Odin and its language server'], ['llvm', 'clang, clangd and clang-format'], ['cmake, ninja', 'C and C++ builds']]],
+    ['Coding agents', 'purple', [['claude', 'Claude Code'], ['codex', 'OpenAI Codex'], ['grok', 'Grok Build'], ['agy', 'Antigravity, which replaced Gemini CLI']]],
+  ];
+  $('#tool-groups').append(...tools.map(([title, color, items]) => {
+    const group = el('div', {}, el('h3', { textContent: title }), el('dl', {}, ...items.map(([name, what]) =>
+      el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: what })))));
+    group.style.cssText = accent(color);
+    return group;
+  }));
+
+  // Pane movement
+  const moves = {
+    0: { right: 1, down: 2 },
+    1: { left: 0, down: 3 },
+    2: { right: 3, up: 0 },
+    3: { left: 2, up: 1 },
+  };
+  const paneNames = ['Neovim split', 'terminal inside Neovim', 'tmux pane, zsh', 'tmux pane, tests'];
+  let pane = 0;
+  function focusPane(i) {
+    pane = i;
+    $$('.pane').forEach(p => p.classList.toggle('on', Number(p.dataset.pane) === i));
+    $('#pane-log').textContent = paneNames[i];
+  }
+  function move(dir) {
+    focusPane(moves[pane][dir] ?? pane);
+    const btn = $(`[data-dir="${dir}"]`);
+    btn.classList.add('on');
+    setTimeout(() => btn.classList.remove('on'), 200);
+  }
+  $$('.pane').forEach(p => p.addEventListener('click', () => focusPane(Number(p.dataset.pane))));
+  $$('[data-dir]').forEach(b => b.addEventListener('click', () => move(b.dataset.dir)));
+  document.addEventListener('keydown', e => {
+    if (!e.ctrlKey || !e.shiftKey) return;
+    const dir = { H: 'left', J: 'down', K: 'up', L: 'right' }[e.key.toUpperCase()];
+    if (!dir) return;
+    e.preventDefault();
+    move(dir);
+  });
+  focusPane(0);
+
+  // Caps layer
+  const layer = {
+    H: ['←', 'purple'], J: ['↓', 'purple'], K: ['↑', 'purple'], L: ['→', 'purple'],
+    U: ['Home', 'purple'], I: ['End', 'purple'],
+    F: ['word ←', 'teal'], G: ['word →', 'teal'],
+    A: ['select ←', 'gold'], S: ['select ↓', 'gold'], D: ['select →', 'gold'], W: ['select ↑', 'gold'],
+    Q: ['select word ←', 'pink'], E: ['select word →', 'pink'],
+    "'": ['Caps Lock', 'purple'],
+  };
+  const key = (label, extra = '') => {
+    const map = layer[label];
+    const node = el('div', { className: `key ${extra} ${map ? 'mapped' : ''}` }, el('b', { textContent: label }), el('span', { textContent: map ? map[0] : '' }));
+    if (map) node.style.cssText = accent(map[1]);
+    return node;
+  };
+  const caps = el('div', { className: 'key caps mapped' }, el('b', { textContent: 'Caps' }), el('span', { textContent: 'tap: Esc, hold: layer' }));
+  caps.style.cssText = accent('purple');
+  $('#kb').append(
+    el('div', { className: 'kb-row' }, el('div', { className: 'key gap' }), ...[...'QWERTYUIOP'].map(k => key(k)), el('div', { className: 'key gap' })),
+    el('div', { className: 'kb-row' }, caps, ...[..."ASDFGHJKL;'"].map(k => key(k))));
+
+  // Git aliases
+  const spells = [
+    ['enchant', 'git add'], ['brew', 'git commit'], ['smite', 'git push --force-with-lease'], ['conjure', 'git pull'],
+    ['curse', 'git checkout'], ['mix', 'git merge'], ['banish', 'git rm'], ['exorcise', 'git rm --cached'],
+    ['obliterate', 'git reset'], ['sacrifice', 'git reset --hard'], ['divine', 'git log'], ['teleport', 'git mv'],
+  ];
+  const cycle = ['purple', 'teal', 'gold', 'pink'];
+  $('#spells').append(...spells.map(([name, cmd], i) => {
+    const row = el('div', { className: 'spell' }, el('b', { textContent: name }), el('code', { textContent: cmd }));
+    row.style.cssText = accent(cycle[Math.floor(i / 2) % 4]);
+    return row;
+  }));
+})();
+</script>
+</body>
+</html>
