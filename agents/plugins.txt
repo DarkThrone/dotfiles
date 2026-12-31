@@ -2,6 +2,7 @@
 # A marketplace line is: marketplace <name> <GitHub repo>
 
 marketplace claude-plugins-official anthropics/claude-plugins-official
+marketplace ast-grep-marketplace ast-grep/agent-skill
 
 superpowers@claude-plugins-official
 frontend-design@claude-plugins-official
@@ -10,3 +11,4 @@ code-review@claude-plugins-official
 feature-dev@claude-plugins-official
 typescript-lsp@claude-plugins-official
 clangd-lsp@claude-plugins-official
+ast-grep@ast-grep-marketplace

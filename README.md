@@ -5,7 +5,7 @@ A Mac setup built around Neovim, tmux and zsh. One chord moves between every pan
 These are my config files, for anyone that wants to use them. They might not work out of the box for you, but feel free to grab the bits and pieces that you need. You don't need to give me attribution, knowing they are useful to someone else is already good enough.
 
 > [!NOTE]
-> `dot-config` is a private repo, so cloning everything only works if you have access to it. `dot-zim` is public, and the site shows every Neovim keymap.
+> The configs are in [`dot-config`](https://github.com/DarkThrone/config) and the zsh helpers in [`dot-zim`](https://github.com/DarkThrone/dot-zim). Both are separate repos, added here as submodules.
 
 ## The site
 
@@ -21,8 +21,8 @@ Every push to `main` publishes <https://darkthrone.github.io/dotfiles/>:
 ```mermaid
 flowchart LR
   ROOT["dotfiles<br/>this repo"]
-  CONFIG["dot-config<br/>submodule, private"]
-  ZIM["dot-zim<br/>submodule, public"]
+  CONFIG["dot-config<br/>submodule"]
+  ZIM["dot-zim<br/>submodule"]
   CI["pages.yml<br/>runs on push to main"]
   HOME["~/.config<br/>one symlink per app"]
   ZSH["zsh<br/>in this repo"]
@@ -180,7 +180,7 @@ Claude Code, Codex, Grok and Antigravity get the same setup from one place:
 | What | Where it lives | How it gets there |
 |---|---|---|
 | Instructions | `agents/AGENTS.md` | Linked for Claude Code, Codex and Antigravity. Grok reads Claude's |
-| Skills | `dot-config/agents`, private | Each skill is linked into `~/.agents/skills` and `~/.claude/skills` |
+| Skills | `dot-config/agents` | Each skill is linked into `~/.agents/skills` and `~/.claude/skills` |
 | MCP servers | [`agents/mcp.json`](agents/mcp.json) | Added to Claude Code, Codex and Antigravity. Grok reads Claude's |
 | Plugins | [`agents/plugins.txt`](agents/plugins.txt) | Installed in Claude Code and Codex. Antigravity gets a converted copy of Claude's, and Grok loads Claude's |
 
@@ -293,7 +293,7 @@ cd .. && git add dot-config && git commit -m "Update dot-config"
 
 **Preview the keymap page.** Run `:GenerateKeymapDoc` in Neovim. It writes `docs/keymaps.html` inside the Neovim config and opens it.
 
-**Publishing.** [`pages.yml`](.github/workflows/pages.yml) checks out the pinned `dot-config` with a read-only deploy key, stored as the `CONFIG_DEPLOY_KEY` secret. Only the two HTML pages are published.
+**Publishing.** [`pages.yml`](.github/workflows/pages.yml) builds the keymap page from the pinned `dot-config` and publishes it with `docs/index.html`.
 
 ## Troubleshooting
 
