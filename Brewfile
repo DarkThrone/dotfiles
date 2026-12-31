@@ -32,6 +32,19 @@ brew "hyperfine"
 brew "lazydocker"
 brew "glow"
 
+# Languages (./install.sh then sets up Rust and Node, and tests all of them)
+brew "rustup"
+brew "go"
+brew "fnm" # Node versions, from .nvmrc or .node-version
+brew "pnpm"
+brew "yarn"
+brew "bun"
+brew "odin"
+brew "ols" # Odin language server and odinfmt
+brew "llvm" # clang, clangd and clang-format
+brew "cmake"
+brew "ninja"
+
 # Disk tools
 brew "dust"
 brew "duf"

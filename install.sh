@@ -1,6 +1,6 @@
 #!/bin/bash
-# Installs the tools in Brewfile with Homebrew and links the configs with GNU
-# Stow. Safe to run more than once. Works with the bash 3.2 that macOS ships.
+# Installs the tools in Brewfile with Homebrew, sets up the language toolchains
+# and links the configs with GNU Stow. Safe to run more than once. Works with the bash 3.2 that macOS ships.
 
 set -euo pipefail
 
@@ -18,7 +18,7 @@ usage() {
 Usage: ./install.sh [options]
 
   --dry-run     Show what would happen and change nothing
-  --links-only  Link the configs, skip Homebrew packages
+  --links-only  Link the configs, skip Homebrew packages and toolchains
   --no-apps     Skip Ghostty, WezTerm and Karabiner-Elements
   --help        Show this help
 USAGE
@@ -128,7 +128,7 @@ back_up() {
   if [ ! -e "$target" ] && [ ! -L "$target" ]; then
     return 0
   fi
-  if [ -d "$target" ] && [ "$(cd "$target" && pwd -P)" = "$source" ]; then
+  if [ -n "$source" ] && [ "$target" -ef "$source" ]; then
     # Already linked here. Stow only accepts relative links as its own, so
     # drop an absolute one and let stow make it again.
     case "$(readlink "$target" || true)" in
@@ -149,10 +149,23 @@ back_up() {
   info "kept your old $(basename "$target") as $backup"
 }
 
-# Links every folder in $1/$2 into $3.
+# Lists what a package links, as "source<TAB>link" lines: its folders, and files
+# named dot-*. The "dot-" stands for ".", which is stow's --dotfiles naming.
+package_items() {
+  local root="$1/$2" target="$3" path name
+  for path in "$root"/*/ "$root"/dot-*; do
+    path="${path%/}"
+    [ -e "$path" ] || continue
+    name="${path##*/}"
+    case "$name" in dot-*) name=".${name#dot-}" ;; esac
+    printf '%s\t%s\n' "$path" "$target/$name"
+  done
+}
+
+# Links the contents of $1/$2 into $3.
 link_package() {
-  local dir="$1" package="$2" target="$3" path name i
-  local moved_from=() moved_to=()
+  local dir="$1" package="$2" target="$3" source link i
+  local moved_from=() moved_to=() links=()
 
   if [ -z "$(ls -A "$dir/$package" 2>/dev/null)" ]; then
     if [ "$DRY_RUN" = 1 ]; then
@@ -166,10 +179,7 @@ link_package() {
 
   # A symlinked target belongs to some other setup. Working inside it would
   # rename files over there.
-  if [ -L "$target" ]; then
-    if [ "$target" = "$CONFIG_HOME" ]; then
-      die "$target is a symlink to $(readlink "$target"). Replace it with a real folder first"
-    fi
+  if [ -L "$target" ] && [ "$target" != "$HOME" ]; then
     back_up "$target" ""
     if [ "$DRY_RUN" = 1 ]; then
       info "would link everything in $package into a new $target"
@@ -179,28 +189,26 @@ link_package() {
     moved_to+=("$BACKUP")
   fi
 
-  run mkdir -p "$target"
-  for path in "$dir/$package"/*/; do
-    path="${path%/}"
-    name="$(basename "$path")"
-    back_up "$target/$name" "$path"
+  [ -d "$target" ] || run mkdir -p "$target"
+  while IFS=$'\t' read -r source link; do
+    links+=("$link")
+    back_up "$link" "$source"
     if [ -n "$BACKUP" ]; then
-      moved_from+=("$target/$name")
+      moved_from+=("$link")
       moved_to+=("$BACKUP")
     fi
-  done
+  done < <(package_items "$dir" "$package" "$target")
 
   if [ "$DRY_RUN" = 1 ]; then
-    for path in "$dir/$package"/*/; do
-      info "would link $target/$(basename "$path")"
+    for link in "${links[@]}"; do
+      info "would link $link"
     done
     return 0
   fi
 
-  if stow --dir="$dir" --target="$target" --restow "$package"; then
-    for path in "$dir/$package"/*/; do
-      name="$(basename "$path")"
-      info "$target/$name"
+  if stow --dotfiles --dir="$dir" --target="$target" --restow "$package"; then
+    for link in "${links[@]}"; do
+      info "$link"
     done
     return 0
   fi
@@ -220,10 +228,63 @@ link_configs() {
   if ! command -v stow >/dev/null 2>&1 && [ "$DRY_RUN" = 0 ]; then
     die "stow is not installed. Run ./install.sh without --links-only, or: brew install stow"
   fi
+  if [ -L "$CONFIG_HOME" ]; then
+    die "$CONFIG_HOME is a symlink to $(readlink "$CONFIG_HOME"). Replace it with a real folder first"
+  fi
+  # Without a real ~/.config, stow would link the whole folder into this repo.
+  [ -d "$CONFIG_HOME" ] || run mkdir -p "$CONFIG_HOME"
   fetch_submodule dot-config
   fetch_submodule dot-zim
   link_package "$REPO" dot-config "$CONFIG_HOME"
   link_package "$REPO/dot-zim" modules "$ZIM_LOCAL"
+  # Two packages, because stow merges ~/.config into a single link when one
+  # package reaches into it from ~ and only links to this repo are there.
+  link_package "$REPO/zsh" config "$CONFIG_HOME"
+  link_package "$REPO/zsh" home "$HOME"
+}
+
+# rustup and fnm are installed without a compiler or a Node version. Only fills
+# in what's missing, so a version you picked stays the default.
+setup_toolchains() {
+  step "Toolchains"
+  PATH="${HOMEBREW_PREFIX:-/opt/homebrew}/opt/rustup/bin:$PATH:$HOME/.cargo/bin"
+  if [ "$DRY_RUN" = 1 ]; then
+    info "would install stable Rust with clippy, rustfmt and rust-analyzer, if it's missing"
+    info "would install the latest LTS Node with fnm, if fnm has no default yet"
+    return 0
+  fi
+  if ! command -v rustup >/dev/null 2>&1; then
+    warn "rustup is not installed, so Rust was skipped"
+  else
+    if ! rustup default >/dev/null 2>&1; then
+      info "installing stable Rust"
+      rustup default stable >/dev/null 2>&1 || warn "rustup could not install stable Rust"
+    fi
+    rustup component add clippy rustfmt rust-analyzer rust-src >/dev/null 2>&1 \
+      || warn "rustup could not add clippy, rustfmt and rust-analyzer"
+    info "Rust: $(rustc --version 2>/dev/null || echo missing)"
+  fi
+  if ! command -v fnm >/dev/null 2>&1; then
+    warn "fnm is not installed, so Node was skipped"
+  else
+    if ! fnm default >/dev/null 2>&1; then
+      info "installing the latest LTS Node"
+      fnm install --lts >/dev/null 2>&1 || warn "fnm could not install Node"
+    fi
+    info "Node: $(fnm default 2>/dev/null || echo missing)"
+  fi
+}
+
+# Uses a new login shell, so it tests the zsh config and not this script's PATH.
+check_toolchains() {
+  step "Toolchain check"
+  if [ "$DRY_RUN" = 1 ]; then
+    info "would build and run a small program in each language"
+    return 0
+  fi
+  env -i HOME="$HOME" USER="${USER:-}" TERM="${TERM:-dumb}" PATH=/usr/bin:/bin \
+    zsh -lic "$REPO/scripts/check-toolchains.sh" </dev/null \
+    || warn "some toolchains don't work yet. Open a new terminal and run scripts/check-toolchains.sh"
 }
 
 # On a clean machine lazy.nvim installs the missing plugins first and rewrites
@@ -248,8 +309,19 @@ restore_nvim() {
 }
 
 install_plugins() {
-  local tpm="$CONFIG_HOME/tmux/plugins/tpm"
+  local tpm="$CONFIG_HOME/tmux/plugins/tpm" zim="$HOME/.zim"
   step "Plugins"
+  # The shell would do this when it starts, but only if ~/.zimrc is newer than
+  # the last build, which isn't true when an older setup was here before.
+  if [ ! -e "$zim/zimfw.zsh" ]; then
+    run curl -fsSL --create-dirs -o "$zim/zimfw.zsh" \
+      https://github.com/zimfw/zimfw/releases/latest/download/zimfw.zsh \
+      || warn "could not download Zim, the zsh plugin manager"
+  fi
+  info "installing the zsh modules in ~/.zimrc"
+  # shellcheck disable=SC2016 # zsh expands ZIM_HOME, not this script
+  run env ZIM_HOME="$zim" zsh -fc 'source "$ZIM_HOME/zimfw.zsh" install -q' \
+    || warn "Zim could not install its modules. Run zimfw install to see why"
   if [ -e "$CONFIG_HOME/tmux/tmux.conf" ] && [ ! -d "$tpm" ]; then
     run git clone --quiet --depth 1 https://github.com/tmux-plugins/tpm "$tpm" \
       || warn "could not clone TPM, the tmux plugin manager"
@@ -262,17 +334,14 @@ install_plugins() {
 }
 
 next_steps() {
-  local zimrc="$HOME/.zimrc" zshrc="$HOME/.zshrc"
+  local old
   step "Left for you"
-  if ! grep -qs 'gitgud' "$zimrc"; then
-    info "Add the fzf helpers to ~/.zimrc, then run: zimfw install"
-    info "  zmodule \${HOME}/.zim-local/gitgud"
-    info "  zmodule \${HOME}/.zim-local/yarngud"
-  fi
-  if ! grep -qs 'zoxide init' "$zshrc"; then
-    info "Turn on zoxide by adding this to ~/.zshrc:"
-    info "  eval \"\$(zoxide init zsh)\""
-  fi
+  for old in "$HOME"/.zshrc.pre-dotfiles*; do
+    if [ -e "$old" ] || [ -L "$old" ]; then
+      info "Move anything you still need from $old to ~/.zshrc.local"
+    fi
+  done
+  info "Open a new terminal, or run: exec zsh"
   info "Start tmux and press Ctrl-A, then Shift-I, to install its plugins"
   info "Check the [user] name and email in ~/.config/git/config"
   if [ "$WARNINGS" -gt 0 ]; then
@@ -309,7 +378,9 @@ main() {
     load_brew || true
   fi
   link_configs
+  [ "$BREW" = 0 ] || setup_toolchains
   install_plugins
+  [ "$BREW" = 0 ] || check_toolchains
   next_steps
 }
 

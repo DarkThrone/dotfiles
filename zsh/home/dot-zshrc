@@ -1,0 +1,9 @@
+# Loads ~/.config/zsh in order. Edit the files there, not this one.
+# Anything for one machine only goes in ~/.zshrc.local, which is not in git.
+
+for _part in options path toolchains plugins tools aliases functions; do
+  source "${HOME}/.config/zsh/${_part}.zsh"
+done
+unset _part
+
+[[ -r ${HOME}/.zshrc.local ]] && source "${HOME}/.zshrc.local"
