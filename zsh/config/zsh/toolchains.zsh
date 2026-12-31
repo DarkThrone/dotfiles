@@ -32,14 +32,11 @@ path+=(
   "${PNPM_HOME}/bin"
 )
 
-# Node: fnm switches version on `cd`, using .nvmrc or .node-version.
+# Node: fnm picks the version in .nvmrc or .node-version, in new shells and on `cd`.
 if (( ${+commands[fnm]} )); then
   # A shell started from another one inherits its fnm folder. Drop it.
   path=(${path:#*/fnm_multishells/*})
   eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
-  # The hook only runs on `cd`, so also check the folder this shell opened in.
-  # With no input it reports a missing version instead of asking to install it.
-  fnm --log-level=error use --silent-if-unchanged </dev/null
 fi
 
 export PATH
