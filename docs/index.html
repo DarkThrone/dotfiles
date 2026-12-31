@@ -332,10 +332,11 @@ cd ~/dotfiles</pre></div>
           <div><dt>brew bundle</dt><dd>Installs what's missing from the <code>Brewfile</code>. It doesn't upgrade anything, and it leaves tools you installed another way alone.</dd></div>
           <div><dt>back up</dt><dd>Renames a config that's in the way, so <code>nvim</code> becomes <code>nvim.pre-dotfiles</code>. Nothing is deleted.</dd></div>
           <div><dt>stow</dt><dd>Links each folder into <code>~/.config</code>, the zsh config into place, and the zsh helpers into <code>~/.zim-local</code>.</dd></div>
+          <div><dt>git</dt><dd>Asks for your name and email once, keeps them out of the repo, and signs commits with your SSH key.</dd></div>
           <div><dt>languages</dt><dd>Sets up Rust and Node, then builds and runs a small program in every language to check the paths.</dd></div>
           <div><dt>plugins</dt><dd>Installs the Zim modules, restores Neovim's pinned plugins and downloads the tmux plugin manager.</dd></div>
         </dl>
-        <p class="note">It replaces <code>~/.zshrc</code> and <code>~/.zimrc</code>, and keeps your old ones as <code>.pre-dotfiles</code>. It's safe to run again.</p>
+        <p class="note">It replaces <code>~/.zshrc</code> and <code>~/.zimrc</code>, and keeps your old ones as <code>.pre-dotfiles</code>. It's safe to run again. Later, <code>dotup</code> updates everything, and <code>./macos.sh</code> sets up the keyboard, Finder, Dock and Touch ID, with an undo.</p>
       </div>
     </div>
   </div>
@@ -456,7 +457,7 @@ cd ~/dotfiles</pre></div>
       <details><summary>I want my old config back</summary><p>Remove the links with <code>stow -D -t ~/.config dot-config</code> from the repo, then rename the <code>.pre-dotfiles</code> folder back. The README has the commands for zsh.</p></details>
       <details><summary>Node is the wrong version</summary><p>fnm reads <code>.nvmrc</code> or <code>.node-version</code> when you <code>cd</code> into a project. If that version is missing, run <code>fnm install --use</code> there.</p></details>
       <details><summary>My old aliases are gone</summary><p>The installer kept your file as <code>~/.zshrc.pre-dotfiles</code>. Move what you need to <code>~/.zshrc.local</code>, which loads last and isn't in git.</p></details>
-      <details><summary>Commits show the wrong author</summary><p><code>git/config</code> sets DarkThrone's name and email. Change the <code>[user]</code> block before you link it.</p></details>
+      <details><summary>Commits show the wrong author</summary><p>Your name and email are in <code>~/.gitconfig.local</code>. A <code>[user]</code> block in <code>~/.gitconfig</code> wins over it.</p></details>
       <details><summary>Treesitter parsers don't build</summary><p>The config uses the <code>main</code> branch of nvim-treesitter, which needs Neovim 0.12 or newer and the <code>tree-sitter</code> CLI: <code>brew install tree-sitter-cli</code>.</p></details>
       <details><summary>Icons show up as boxes</summary><p>Ghostty expects JetBrainsMono Nerd Font. The <code>Brewfile</code> has it, or run <code>brew install --cask font-jetbrains-mono-nerd-font</code>.</p></details>
     </div>
@@ -614,8 +615,8 @@ cd ~/dotfiles</pre></div>
 
   // Layout map
   const nodes = {
-    root: ['dotfiles', 'The public repo you clone. It holds the installer, the Brewfile, the zsh config, this site and a pinned commit for each submodule.', 'Updating a config means committing in the submodule first, then moving the pin here.'],
-    config: ['dot-config', 'One folder per app: Neovim, tmux, git, Ghostty and Karabiner.', 'The repo is private. The keymap page is generated from it, so you can still read every Neovim binding.'],
+    root: ['dotfiles', 'The public repo you clone. It holds the installer, the Brewfile, the zsh config, the macOS settings, this site and a pinned commit for each submodule.', 'Updating a config means committing in the submodule first, then moving the pin here.'],
+    config: ['dot-config', 'One folder per app: Neovim, tmux, git, Ghostty, Karabiner, lazygit, yazi, bat and btop.', 'The repo is private. The keymap page is generated from it, so you can still read every Neovim binding.'],
     zim: ['dot-zim', 'Two small Zimfw modules, gitgud and yarngud, which wrap git and test files in fzf.', 'It is public and works without the rest of the setup.'],
     ci: ['pages.yml', 'Checks out the pinned dot-config, then runs Neovim headless to read the keymaps out of the Lua source with Tree-sitter.', 'No plugins load, so the build is quick and has nothing to install but Neovim.'],
     home: ['~/.config', 'Each app reads its own folder here. The folders are symlinks, so editing a live config edits the repo.', 'Nothing is overwritten: the installer renames an existing config before it links the new one.'],
@@ -641,7 +642,7 @@ cd ~/dotfiles</pre></div>
   // Config cards
   const configs = [
     ['Neovim', 'nvim → ~/.config/nvim', 'purple', 'Ten language servers plus Java, blink completion, snacks pickers, debugging and tests. Needs 0.12 or newer.', ['lazy.nvim', 'harpoon', 'oil', 'dap', 'neotest']],
-    ['tmux', 'tmux → ~/.config/tmux', 'teal', 'Ctrl-A prefix, | and - to split, mouse on, and pane movement shared with Neovim.', ['tpm', 'tmux-yank', 'tmux-fzf', 'agent-sidebar']],
+    ['tmux', 'tmux → ~/.config/tmux', 'teal', 'Ctrl-A prefix, | and - to split, mouse on, and pane movement shared with Neovim.', ['project switcher', 'tpm', 'tmux-yank', 'agent-sidebar']],
     ['zsh', 'zsh → ~/.zshrc, ~/.config/zsh', 'gold', 'A short loader and one small file per topic, plus fzf pickers for branches, changed files and tests.', ['zimfw', 'fnm', 'gco', 'gadd', 'get_tests']],
     ['Karabiner', 'karabiner → ~/.config/karabiner', 'pink', 'Caps Lock is Escape on tap, and an arrow, word and selection layer on hold.', ['hjkl', 'home/end', 'word jumps']],
     ['Git', 'git → ~/.config/git', 'purple', 'diff-so-fancy diffs, readable graph logs, a repo-wide grep and a spellbook of aliases.', ['lg', 'gra', 'smite']],
@@ -665,7 +666,7 @@ cd ~/dotfiles</pre></div>
   // Tools
   const tools = [
     ['Git and files', 'purple', [['gh', 'GitHub from the terminal'], ['lazygit', 'a full-screen git'], ['yazi', 'file manager'], ['diff-so-fancy', 'readable diffs']]],
-    ['Find things', 'teal', [['fzf', 'fuzzy picker'], ['ripgrep', 'search inside files'], ['fd', 'find files by name'], ['ast-grep', 'search code by structure'], ['zoxide', 'jump to folders you use']]],
+    ['Find things', 'teal', [['fzf', 'fuzzy picker'], ['ripgrep', 'search inside files'], ['fd', 'find files by name'], ['ast-grep', 'search code by structure'], ['zoxide', 'jump to folders you use'], ['direnv', 'environment variables per project']]],
     ['Look at things', 'gold', [['bat', 'cat with highlighting'], ['eza', 'a better ls'], ['glow', 'Markdown'], ['btop', 'what the Mac is doing'], ['dust', "what's using the disk"], ['duf', 'free space'], ['tealdeer', 'short examples, as tldr']]],
     ['Data and testing', 'pink', [['jq', 'JSON'], ['yq', 'YAML'], ['xh', 'HTTP requests'], ['hyperfine', 'benchmarks'], ['lazydocker', 'Docker']]],
     ['Languages', 'teal', [['rustup', 'Rust'], ['go', 'Go'], ['fnm', 'Node, one version per project'], ['pnpm, yarn', 'Node packages'], ['bun', 'JavaScript and TypeScript'], ['odin, ols', 'Odin and its language server'], ['llvm', 'clang, clangd and clang-format'], ['cmake, ninja', 'C and C++ builds']]],
