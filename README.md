@@ -25,11 +25,14 @@ flowchart LR
   ZIM["dot-zim<br/>submodule, public"]
   CI["pages.yml<br/>runs on push to main"]
   HOME["~/.config<br/>one symlink per app"]
-  ZIMRC["~/.zimrc<br/>two zmodule lines"]
+  ZSH["zsh<br/>in this repo"]
+  HOMEZSH["~/.zshrc, ~/.zimrc<br/>and ~/.config/zsh"]
+  ZIMLOCAL["~/.zim-local<br/>loaded by ~/.zimrc"]
   SITE["GitHub Pages<br/>overview + keymaps"]
 
   ROOT --> CONFIG -->|"stow"| HOME
-  ROOT --> ZIM -->|"stow, then zimfw"| ZIMRC
+  ROOT --> ZIM -->|"stow"| ZIMLOCAL
+  ROOT --> ZSH -->|"stow"| HOMEZSH
   ROOT --> CI --> SITE
   CONFIG -.->|"keymaps read from the Lua source"| CI
 ```
@@ -62,35 +65,32 @@ cd ~/dotfiles
 
 1. Installs Homebrew if it's missing, then whatever is missing from the [`Brewfile`](Brewfile). It doesn't upgrade anything, and it leaves alone any agent or app you installed another way.
 2. Renames configs that are in the way, so `~/.config/nvim` becomes `~/.config/nvim.pre-dotfiles`. Nothing is deleted.
-3. Links every folder in `dot-config` into `~/.config`, and the zsh helpers into `~/.zim-local`, with [GNU Stow](https://www.gnu.org/software/stow/).
-4. Restores the pinned Neovim plugins and downloads TPM, the tmux plugin manager.
+3. Links every folder in `dot-config` into `~/.config`, the zsh config into place, and the zsh helpers into `~/.zim-local`, with [GNU Stow](https://www.gnu.org/software/stow/).
+4. Installs stable Rust and the latest LTS Node, unless you already have a default.
+5. Installs the Zim modules, restores the pinned Neovim plugins and downloads TPM, the tmux plugin manager.
+6. Builds and runs a small program in every language from a new shell, so a wrong path shows up right away.
 
 | Option | What it does |
 |---|---|
 | `--dry-run` | Show every step and change nothing |
-| `--links-only` | Skip Homebrew packages |
+| `--links-only` | Skip Homebrew packages and toolchains |
 | `--no-apps` | Skip Ghostty, WezTerm and Karabiner-Elements |
 
-It never edits your shell files. Do these yourself:
+It replaces `~/.zshrc` and `~/.zimrc`, and keeps the old ones as `.pre-dotfiles`. Do these yourself:
 
-- Add the zsh helpers to `~/.zimrc`, then run `zimfw install`:
-
-  ```zsh
-  zmodule ${HOME}/.zim-local/gitgud
-  zmodule ${HOME}/.zim-local/yarngud
-  ```
-
-- Turn on zoxide in `~/.zshrc`: `eval "$(zoxide init zsh)"`
+- Move anything you still need from `~/.zshrc.pre-dotfiles` to `~/.zshrc.local`.
 - Start tmux, then press `Ctrl-A` and `Shift-I` to install its plugins.
 - Put your own name and email in the `[user]` block of `dot-config/git/config`.
 
 ### Undo
 
-From the repo, remove the links, then rename any `.pre-dotfiles` folder back:
+From the repo, remove the links, then rename anything ending in `.pre-dotfiles` back:
 
 ```shell
 stow -D -t ~/.config dot-config
 stow -D -d dot-zim -t ~/.zim-local modules
+stow -D -d zsh -t ~/.config config
+stow -D --dotfiles -d zsh -t ~ home
 ```
 
 ## What's inside
@@ -103,6 +103,8 @@ stow -D -d dot-zim -t ~/.zim-local modules
 | `dot-config/karabiner` | `~/.config/karabiner` | Caps Lock layer |
 | `dot-config/ghostty` | `~/.config/ghostty` | Catppuccin Frappe, blurred background, left Option as Alt |
 | `dot-config/wezterm` | `~/.config/wezterm` | Tokyo Night, `Ctrl-Shift-E` renames the tab |
+| `zsh/home` | `~/.zshrc`, `~/.zimrc` | A short loader and the Zim module list |
+| `zsh/config/zsh` | `~/.config/zsh` | The zsh config, [split by topic](#zsh) |
 | `dot-zim/modules` | `~/.zim-local` | `gco`, `gadd` and `get_tests` |
 
 ### Tools in the Brewfile
@@ -113,11 +115,31 @@ stow -D -d dot-zim -t ~/.zim-local modules
 | Git and files | `gh`, `lazygit`, `yazi` |
 | Every day | `bat`, `eza`, `zoxide`, `btop`, `tealdeer` |
 | Development | `jq`, `yq`, `xh`, `ast-grep`, `hyperfine`, `lazydocker`, `glow` |
+| Languages | `rustup`, `go`, `fnm`, `pnpm`, `yarn`, `bun`, `odin`, `ols`, `llvm`, `cmake`, `ninja` |
 | Disk space | `dust`, `duf` |
 | Coding agents | `claude-code`, `codex`, `grok-build`, `antigravity-cli` |
 | Apps | Ghostty, WezTerm, Karabiner-Elements |
 
 `antigravity-cli` is there instead of `gemini-cli`, which Google retired and Homebrew disabled in December 2026.
+
+## Languages
+
+| Language | Comes from | Good to know |
+|---|---|---|
+| Rust | `rustup` | Follows `rust-toolchain.toml`. Has clippy, rustfmt and rust-analyzer |
+| Go | `go` | `go install` puts tools in `~/go/bin`, which is on `PATH` |
+| Node | `fnm` | Switches on `cd`, from `.nvmrc` or `.node-version`. Run `fnm install --use` in a project to get its version |
+| Bun | `bun` | `bun add -g` puts tools in `~/.bun/bin`, which is on `PATH` |
+| Odin | `odin`, `ols` | `ols` is the language server and brings `odinfmt` |
+| C and C++ | `llvm`, `cmake`, `ninja` | `CC` and `CXX` are Homebrew's clang. The SDK and `lldb-dap` come from Apple's Command Line Tools |
+
+Test all of them from any terminal:
+
+```shell
+./scripts/check-toolchains.sh
+```
+
+Neovim installs its own language servers with Mason.
 
 ## A quick tour
 
@@ -160,6 +182,20 @@ The leader key is `Space`. These are the ones to learn first. The rest are in th
 
 ### zsh
 
+`~/.zshrc` loads these files from `~/.config/zsh`, in this order:
+
+| File | What goes there |
+|---|---|
+| `options.zsh` | History, key bindings, editor |
+| `path.zsh` | Homebrew and `~/.local/bin` |
+| `toolchains.zsh` | Rust, Go, Node, Bun, Odin, C and C++ |
+| `plugins.zsh` | Zim. The modules are listed in `~/.zimrc` |
+| `tools.zsh` | fzf and zoxide |
+| `aliases.zsh` | Aliases |
+| `functions.zsh` | `vimcfg` and `zcfg` open the configs, `uzsh` restarts the shell |
+
+Anything for one machine only goes in `~/.zshrc.local`. It loads last and isn't in git.
+
 | Command | What it does |
 |---|---|
 | `gco` | Pick a branch, with its last 10 commits as a preview |
@@ -190,6 +226,8 @@ cd .. && git add dot-config && git commit -m "Update dot-config"
 
 **Add a config.** Create a folder in `dot-config` with the name it has in `~/.config`, then run `./install.sh --links-only`.
 
+**Add a zsh file.** Create it in `zsh/config/zsh`, then add its name to the list in `zsh/home/dot-zshrc`.
+
 **Update Neovim plugins.** Run `:Lazy sync` and commit `lazy-lock.json`. On other machines run `nvim --headless "+Lazy! restore" +qa`.
 
 **Preview the keymap page.** Run `:GenerateKeymapDoc` in Neovim. It writes `docs/keymaps.html` inside the Neovim config and opens it.
@@ -200,5 +238,8 @@ cd .. && git add dot-config && git commit -m "Update dot-config"
 
 - **`Ctrl-Shift-H` acts like `Ctrl-H`.** The terminal has to report them separately. Reload tmux with `Ctrl-A` then `r`, and check nothing else grabs the keys. `wezterm.lua` already frees the ones WezTerm uses.
 - **Treesitter parsers don't build.** You need Neovim 0.12+ and the `tree-sitter` CLI, which is the `tree-sitter-cli` formula.
+- **`node` is the wrong version.** Run `fnm current` in the project. If the pinned version is missing, run `fnm install --use` there.
+- **The wrong copy of a tool runs.** `whence -a go` lists every copy in the order they are found. Homebrew comes before `~/.cargo/bin`, `~/go/bin` and `~/.bun/bin`.
+- **`git status` shows changes in `zsh/home/dot-zshrc`.** Some installers add lines to `~/.zshrc`, which is a link to it. Move them to `~/.zshrc.local`.
 - **Icons show up as boxes.** Install JetBrainsMono Nerd Font.
 - **Commits have the wrong author.** Edit the `[user]` block in `dot-config/git/config`.
